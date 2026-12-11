@@ -1,0 +1,161 @@
+{
+  "schema": "finopsflow-reconciliation-example-v1",
+  "namespace": "synthetic-review",
+  "sources": [
+    {
+      "key": "good",
+      "batch": "success",
+      "records": [
+        [
+          1,
+          "USD",
+          "10.1234567890123",
+          "9.0000000000001",
+          "line one\nline two"
+        ],
+        [
+          2,
+          "USD",
+          "-2.0000000000001",
+          "-1.2500000000000",
+          "signed adjustments"
+        ],
+        [
+          3,
+          "USD",
+          "0.0000000000000",
+          "0.0000000000000",
+          "observed zero"
+        ],
+        [
+          4,
+          "EUR",
+          "6.4000000000000",
+          "5.1111111111111",
+          "exact fraction"
+        ],
+        [
+          5,
+          "EUR",
+          "-0.1000000000001",
+          null,
+          "synthetic true null"
+        ],
+        [
+          6,
+          null,
+          "0.0000000000000",
+          "0.0000000000000",
+          "missing currency remains separate"
+        ]
+      ]
+    },
+    {
+      "key": "bad",
+      "batch": "reject-control",
+      "records": [
+        [
+          1,
+          "USD",
+          "",
+          "1.0000000000000",
+          "zero-length amount; not null"
+        ],
+        [
+          2,
+          "EUR",
+          "3.0000000000000",
+          "NULL",
+          "literal marker; not null"
+        ]
+      ]
+    }
+  ],
+  "batches": [
+    {
+      "id": "success",
+      "inputs": [
+        "good"
+      ],
+      "expected": {
+        "source_records": 6,
+        "normalized_records": 6,
+        "committed_rows": 6,
+        "stored_issues": 1,
+        "admitted": {
+          "good": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        "diagnostics": [
+          [
+            "good",
+            5,
+            "EffectiveCost",
+            "sql_null"
+          ]
+        ],
+        "totals": [
+          [
+            "USD",
+            3,
+            3,
+            3,
+            "8.1234567890122",
+            "7.7500000000001"
+          ],
+          [
+            "EUR",
+            2,
+            2,
+            1,
+            "6.2999999999999",
+            "5.1111111111111"
+          ],
+          [
+            null,
+            1,
+            1,
+            1,
+            "0.0000000000000",
+            "0.0000000000000"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "reject-control",
+      "inputs": [
+        "good",
+        "bad"
+      ],
+      "expected": {
+        "source_records": 8,
+        "normalized_records": 8,
+        "committed_rows": 0,
+        "stored_issues": 0,
+        "admitted": {},
+        "diagnostics": [
+          [
+            "bad",
+            1,
+            "BilledCost",
+            "empty_string"
+          ],
+          [
+            "bad",
+            2,
+            "EffectiveCost",
+            "literal_null_upper"
+          ]
+        ],
+        "totals": []
+      }
+    }
+  ]
+}
