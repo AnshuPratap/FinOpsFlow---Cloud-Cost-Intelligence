@@ -94,6 +94,7 @@ See [`documentation/unit_economics_metrics.md`](documentation/unit_economics_met
 - **Unit Economics input requirements** — [`documentation/unit_economics_input_requirements.md`](documentation/unit_economics_input_requirements.md). Describes the billing handoff, Analytics field mappings, and separate telemetry inputs.
 - **Unit Economics metrics** — [`documentation/unit_economics_metrics.md`](documentation/unit_economics_metrics.md). Describes the proposed formulas, inputs, and reporting rules.
 - **Cost allocation rules** — [`documentation/cost_allocation_rules.md`](documentation/cost_allocation_rules.md). Describes direct and shared cost allocation and how to handle costs without a verified application mapping.
+- **Calculation edge cases** — [`documentation/calculation_edge_cases.md`](documentation/calculation_edge_cases.md). Documents how the prototype handles missing or zero inputs, allocation issues, currencies, and daily cost changes.
 
 ## Milestones
 
