@@ -1,0 +1,840 @@
+{
+  "purpose": "synthetic acceptance examples, not production behavior",
+  "source_contracts": [
+    "https://github.com/AnshuPratap/FinOpsFlow---Cloud-Cost-Intelligence/blob/cfd3c7659ced64dd4a5803e226e8ecab0e251b55/documentation/integration/analytics_api_v1.md",
+    "https://github.com/AnshuPratap/FinOpsFlow---Cloud-Cost-Intelligence/blob/cfd3c7659ced64dd4a5803e226e8ecab0e251b55/documentation/integration/dashboard_analytics_outputs.md",
+    "https://github.com/AnshuPratap/FinOpsFlow---Cloud-Cost-Intelligence/blob/cfd3c7659ced64dd4a5803e226e8ecab0e251b55/documentation/integration/unit_economics_outputs.md"
+  ],
+  "test_policy": {
+    "result_scale": 13,
+    "rounding": "half_even",
+    "calendar": "illustrative adjacent ISO date labels; no source timezone",
+    "denominator_labels": "frontend labels for examples; mapping not approved"
+  },
+  "dashboard_cases": [
+    {
+      "id": "increase",
+      "query": {
+        "date_start": "2026-12-02",
+        "date_end_exclusive": "2026-12-03",
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost"
+      },
+      "test_metadata": {
+        "current": {
+          "date": "2026-12-02",
+          "billingCurrency": "USD",
+          "billedCost": "125.0000000000000",
+          "effectiveCost": "120.0000000000000",
+          "complete": true
+        },
+        "previous": {
+          "date": "2026-12-01",
+          "billingCurrency": "USD",
+          "billedCost": "110.0000000000000",
+          "effectiveCost": "100.0000000000000",
+          "complete": true
+        },
+        "expected_eligibility": "eligible"
+      },
+      "response": {
+        "schemaVersion": 1,
+        "snapshotId": "synthetic-downstream-01",
+        "asOf": "2026-12-03T12:00:00Z",
+        "isSynthetic": true,
+        "reportingCalendarId": "illustrative-only-yyyy-mm-dd",
+        "status": "ok",
+        "data": {
+          "billingCurrency": "USD",
+          "billingRecordCount": 1,
+          "effectiveCost": "120.0000000000000",
+          "billedCost": "125.0000000000000",
+          "listCost": null,
+          "contractedCost": null,
+          "providerCount": 1,
+          "serviceCount": 1,
+          "accountCount": 1,
+          "billedVsEffectiveVariance": null,
+          "creditsAndAdjustmentsTotal": null,
+          "latestDailyChangePct": "20.0000000000000",
+          "allocatedCost": null,
+          "unallocatedCost": null,
+          "unallocatedSharePct": null,
+          "activeAnomalyCount": null,
+          "highSeverityAnomalyCount": null,
+          "recordRetentionRatePct": null,
+          "unavailableMetrics": [
+            "allocatedCost",
+            "unallocatedCost",
+            "unallocatedSharePct",
+            "activeAnomalyCount",
+            "highSeverityAnomalyCount",
+            "recordRetentionRatePct"
+          ]
+        }
+      }
+    },
+    {
+      "id": "decrease_eur",
+      "query": {
+        "date_start": "2026-12-02",
+        "date_end_exclusive": "2026-12-03",
+        "billing_currency": "EUR",
+        "cost_measure": "EffectiveCost"
+      },
+      "test_metadata": {
+        "current": {
+          "date": "2026-12-02",
+          "billingCurrency": "EUR",
+          "billedCost": "8.0000000000000",
+          "effectiveCost": "7.0000000000000",
+          "complete": true
+        },
+        "previous": {
+          "date": "2026-12-01",
+          "billingCurrency": "EUR",
+          "billedCost": "9.0000000000000",
+          "effectiveCost": "9.0000000000000",
+          "complete": true
+        },
+        "expected_eligibility": "eligible"
+      },
+      "response": {
+        "schemaVersion": 1,
+        "snapshotId": "synthetic-downstream-01",
+        "asOf": "2026-12-03T12:00:00Z",
+        "isSynthetic": true,
+        "reportingCalendarId": "illustrative-only-yyyy-mm-dd",
+        "status": "ok",
+        "data": {
+          "billingCurrency": "EUR",
+          "billingRecordCount": 1,
+          "effectiveCost": "7.0000000000000",
+          "billedCost": "8.0000000000000",
+          "listCost": null,
+          "contractedCost": null,
+          "providerCount": 1,
+          "serviceCount": 1,
+          "accountCount": 1,
+          "billedVsEffectiveVariance": null,
+          "creditsAndAdjustmentsTotal": null,
+          "latestDailyChangePct": "-22.2222222222222",
+          "allocatedCost": null,
+          "unallocatedCost": null,
+          "unallocatedSharePct": null,
+          "activeAnomalyCount": null,
+          "highSeverityAnomalyCount": null,
+          "recordRetentionRatePct": null,
+          "unavailableMetrics": [
+            "allocatedCost",
+            "unallocatedCost",
+            "unallocatedSharePct",
+            "activeAnomalyCount",
+            "highSeverityAnomalyCount",
+            "recordRetentionRatePct"
+          ]
+        }
+      }
+    },
+    {
+      "id": "observed_zero",
+      "query": {
+        "date_start": "2026-12-02",
+        "date_end_exclusive": "2026-12-03",
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost"
+      },
+      "test_metadata": {
+        "current": {
+          "date": "2026-12-02",
+          "billingCurrency": "USD",
+          "billedCost": "0.0000000000000",
+          "effectiveCost": "0.0000000000000",
+          "complete": true
+        },
+        "previous": {
+          "date": "2026-12-01",
+          "billingCurrency": "USD",
+          "billedCost": "25.0000000000000",
+          "effectiveCost": "20.0000000000000",
+          "complete": true
+        },
+        "expected_eligibility": "eligible"
+      },
+      "response": {
+        "schemaVersion": 1,
+        "snapshotId": "synthetic-downstream-01",
+        "asOf": "2026-12-03T12:00:00Z",
+        "isSynthetic": true,
+        "reportingCalendarId": "illustrative-only-yyyy-mm-dd",
+        "status": "ok",
+        "data": {
+          "billingCurrency": "USD",
+          "billingRecordCount": 1,
+          "effectiveCost": "0.0000000000000",
+          "billedCost": "0.0000000000000",
+          "listCost": null,
+          "contractedCost": null,
+          "providerCount": 1,
+          "serviceCount": 1,
+          "accountCount": 1,
+          "billedVsEffectiveVariance": null,
+          "creditsAndAdjustmentsTotal": null,
+          "latestDailyChangePct": "-100.0000000000000",
+          "allocatedCost": null,
+          "unallocatedCost": null,
+          "unallocatedSharePct": null,
+          "activeAnomalyCount": null,
+          "highSeverityAnomalyCount": null,
+          "recordRetentionRatePct": null,
+          "unavailableMetrics": [
+            "allocatedCost",
+            "unallocatedCost",
+            "unallocatedSharePct",
+            "activeAnomalyCount",
+            "highSeverityAnomalyCount",
+            "recordRetentionRatePct"
+          ]
+        }
+      }
+    },
+    {
+      "id": "missing_previous",
+      "query": {
+        "date_start": "2026-12-02",
+        "date_end_exclusive": "2026-12-03",
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost"
+      },
+      "test_metadata": {
+        "current": {
+          "date": "2026-12-02",
+          "billingCurrency": "USD",
+          "billedCost": "50.0000000000000",
+          "effectiveCost": "40.0000000000000",
+          "complete": true
+        },
+        "previous": null,
+        "expected_eligibility": "previous_day_missing"
+      },
+      "response": {
+        "schemaVersion": 1,
+        "snapshotId": "synthetic-downstream-01",
+        "asOf": "2026-12-03T12:00:00Z",
+        "isSynthetic": true,
+        "reportingCalendarId": "illustrative-only-yyyy-mm-dd",
+        "status": "ok",
+        "data": {
+          "billingCurrency": "USD",
+          "billingRecordCount": 1,
+          "effectiveCost": "40.0000000000000",
+          "billedCost": "50.0000000000000",
+          "listCost": null,
+          "contractedCost": null,
+          "providerCount": 1,
+          "serviceCount": 1,
+          "accountCount": 1,
+          "billedVsEffectiveVariance": null,
+          "creditsAndAdjustmentsTotal": null,
+          "latestDailyChangePct": null,
+          "allocatedCost": null,
+          "unallocatedCost": null,
+          "unallocatedSharePct": null,
+          "activeAnomalyCount": null,
+          "highSeverityAnomalyCount": null,
+          "recordRetentionRatePct": null,
+          "unavailableMetrics": [
+            "allocatedCost",
+            "unallocatedCost",
+            "unallocatedSharePct",
+            "activeAnomalyCount",
+            "highSeverityAnomalyCount",
+            "recordRetentionRatePct"
+          ]
+        }
+      }
+    },
+    {
+      "id": "zero_baseline",
+      "query": {
+        "date_start": "2026-12-02",
+        "date_end_exclusive": "2026-12-03",
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost"
+      },
+      "test_metadata": {
+        "current": {
+          "date": "2026-12-02",
+          "billingCurrency": "USD",
+          "billedCost": "50.0000000000000",
+          "effectiveCost": "40.0000000000000",
+          "complete": true
+        },
+        "previous": {
+          "date": "2026-12-01",
+          "billingCurrency": "USD",
+          "billedCost": "0.0000000000000",
+          "effectiveCost": "0.0000000000000",
+          "complete": true
+        },
+        "expected_eligibility": "zero_baseline"
+      },
+      "response": {
+        "schemaVersion": 1,
+        "snapshotId": "synthetic-downstream-01",
+        "asOf": "2026-12-03T12:00:00Z",
+        "isSynthetic": true,
+        "reportingCalendarId": "illustrative-only-yyyy-mm-dd",
+        "status": "ok",
+        "data": {
+          "billingCurrency": "USD",
+          "billingRecordCount": 1,
+          "effectiveCost": "40.0000000000000",
+          "billedCost": "50.0000000000000",
+          "listCost": null,
+          "contractedCost": null,
+          "providerCount": 1,
+          "serviceCount": 1,
+          "accountCount": 1,
+          "billedVsEffectiveVariance": null,
+          "creditsAndAdjustmentsTotal": null,
+          "latestDailyChangePct": null,
+          "allocatedCost": null,
+          "unallocatedCost": null,
+          "unallocatedSharePct": null,
+          "activeAnomalyCount": null,
+          "highSeverityAnomalyCount": null,
+          "recordRetentionRatePct": null,
+          "unavailableMetrics": [
+            "allocatedCost",
+            "unallocatedCost",
+            "unallocatedSharePct",
+            "activeAnomalyCount",
+            "highSeverityAnomalyCount",
+            "recordRetentionRatePct"
+          ]
+        }
+      }
+    },
+    {
+      "id": "incomplete_current",
+      "query": {
+        "date_start": "2026-12-02",
+        "date_end_exclusive": "2026-12-03",
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost"
+      },
+      "test_metadata": {
+        "current": {
+          "date": "2026-12-02",
+          "billingCurrency": "USD",
+          "billedCost": "50.0000000000000",
+          "effectiveCost": "40.0000000000000",
+          "complete": false
+        },
+        "previous": {
+          "date": "2026-12-01",
+          "billingCurrency": "USD",
+          "billedCost": "35.0000000000000",
+          "effectiveCost": "30.0000000000000",
+          "complete": true
+        },
+        "expected_eligibility": "incomplete_reporting_day"
+      },
+      "response": {
+        "schemaVersion": 1,
+        "snapshotId": "synthetic-downstream-01",
+        "asOf": "2026-12-03T12:00:00Z",
+        "isSynthetic": true,
+        "reportingCalendarId": "illustrative-only-yyyy-mm-dd",
+        "status": "ok",
+        "data": {
+          "billingCurrency": "USD",
+          "billingRecordCount": 1,
+          "effectiveCost": "40.0000000000000",
+          "billedCost": "50.0000000000000",
+          "listCost": null,
+          "contractedCost": null,
+          "providerCount": 1,
+          "serviceCount": 1,
+          "accountCount": 1,
+          "billedVsEffectiveVariance": null,
+          "creditsAndAdjustmentsTotal": null,
+          "latestDailyChangePct": null,
+          "allocatedCost": null,
+          "unallocatedCost": null,
+          "unallocatedSharePct": null,
+          "activeAnomalyCount": null,
+          "highSeverityAnomalyCount": null,
+          "recordRetentionRatePct": null,
+          "unavailableMetrics": [
+            "allocatedCost",
+            "unallocatedCost",
+            "unallocatedSharePct",
+            "activeAnomalyCount",
+            "highSeverityAnomalyCount",
+            "recordRetentionRatePct"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cross_currency",
+      "query": {
+        "date_start": "2026-12-02",
+        "date_end_exclusive": "2026-12-03",
+        "billing_currency": "EUR",
+        "cost_measure": "EffectiveCost"
+      },
+      "test_metadata": {
+        "current": {
+          "date": "2026-12-02",
+          "billingCurrency": "EUR",
+          "billedCost": "50.0000000000000",
+          "effectiveCost": "40.0000000000000",
+          "complete": true
+        },
+        "previous": {
+          "date": "2026-12-01",
+          "billingCurrency": "USD",
+          "billedCost": "35.0000000000000",
+          "effectiveCost": "30.0000000000000",
+          "complete": true
+        },
+        "expected_eligibility": "currency_mismatch"
+      },
+      "response": {
+        "schemaVersion": 1,
+        "snapshotId": "synthetic-downstream-01",
+        "asOf": "2026-12-03T12:00:00Z",
+        "isSynthetic": true,
+        "reportingCalendarId": "illustrative-only-yyyy-mm-dd",
+        "status": "ok",
+        "data": {
+          "billingCurrency": "EUR",
+          "billingRecordCount": 1,
+          "effectiveCost": "40.0000000000000",
+          "billedCost": "50.0000000000000",
+          "listCost": null,
+          "contractedCost": null,
+          "providerCount": 1,
+          "serviceCount": 1,
+          "accountCount": 1,
+          "billedVsEffectiveVariance": null,
+          "creditsAndAdjustmentsTotal": null,
+          "latestDailyChangePct": null,
+          "allocatedCost": null,
+          "unallocatedCost": null,
+          "unallocatedSharePct": null,
+          "activeAnomalyCount": null,
+          "highSeverityAnomalyCount": null,
+          "recordRetentionRatePct": null,
+          "unavailableMetrics": [
+            "allocatedCost",
+            "unallocatedCost",
+            "unallocatedSharePct",
+            "activeAnomalyCount",
+            "highSeverityAnomalyCount",
+            "recordRetentionRatePct"
+          ]
+        }
+      }
+    },
+    {
+      "id": "sparse_previous",
+      "query": {
+        "date_start": "2026-12-02",
+        "date_end_exclusive": "2026-12-03",
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost"
+      },
+      "test_metadata": {
+        "current": {
+          "date": "2026-12-02",
+          "billingCurrency": "USD",
+          "billedCost": "50.0000000000000",
+          "effectiveCost": "40.0000000000000",
+          "complete": true
+        },
+        "previous": {
+          "date": "2026-11-30",
+          "billingCurrency": "USD",
+          "billedCost": "35.0000000000000",
+          "effectiveCost": "30.0000000000000",
+          "complete": true
+        },
+        "expected_eligibility": "previous_day_missing"
+      },
+      "response": {
+        "schemaVersion": 1,
+        "snapshotId": "synthetic-downstream-01",
+        "asOf": "2026-12-03T12:00:00Z",
+        "isSynthetic": true,
+        "reportingCalendarId": "illustrative-only-yyyy-mm-dd",
+        "status": "ok",
+        "data": {
+          "billingCurrency": "USD",
+          "billingRecordCount": 1,
+          "effectiveCost": "40.0000000000000",
+          "billedCost": "50.0000000000000",
+          "listCost": null,
+          "contractedCost": null,
+          "providerCount": 1,
+          "serviceCount": 1,
+          "accountCount": 1,
+          "billedVsEffectiveVariance": null,
+          "creditsAndAdjustmentsTotal": null,
+          "latestDailyChangePct": null,
+          "allocatedCost": null,
+          "unallocatedCost": null,
+          "unallocatedSharePct": null,
+          "activeAnomalyCount": null,
+          "highSeverityAnomalyCount": null,
+          "recordRetentionRatePct": null,
+          "unavailableMetrics": [
+            "allocatedCost",
+            "unallocatedCost",
+            "unallocatedSharePct",
+            "activeAnomalyCount",
+            "highSeverityAnomalyCount",
+            "recordRetentionRatePct"
+          ]
+        }
+      }
+    },
+    {
+      "id": "missing_effective_cost",
+      "query": {
+        "date_start": "2026-12-02",
+        "date_end_exclusive": "2026-12-03",
+        "billing_currency": "EUR",
+        "cost_measure": "EffectiveCost"
+      },
+      "test_metadata": {
+        "current": {
+          "date": "2026-12-02",
+          "billingCurrency": "EUR",
+          "billedCost": "9.0000000000000",
+          "effectiveCost": null,
+          "complete": true
+        },
+        "previous": {
+          "date": "2026-12-01",
+          "billingCurrency": "EUR",
+          "billedCost": "9.0000000000000",
+          "effectiveCost": "9.0000000000000",
+          "complete": true
+        },
+        "expected_eligibility": "cost_unavailable"
+      },
+      "response": {
+        "schemaVersion": 1,
+        "snapshotId": "synthetic-downstream-01",
+        "asOf": "2026-12-03T12:00:00Z",
+        "isSynthetic": true,
+        "reportingCalendarId": "illustrative-only-yyyy-mm-dd",
+        "status": "ok",
+        "data": {
+          "billingCurrency": "EUR",
+          "billingRecordCount": 1,
+          "effectiveCost": null,
+          "billedCost": "9.0000000000000",
+          "listCost": null,
+          "contractedCost": null,
+          "providerCount": 1,
+          "serviceCount": 1,
+          "accountCount": 1,
+          "billedVsEffectiveVariance": null,
+          "creditsAndAdjustmentsTotal": null,
+          "latestDailyChangePct": null,
+          "allocatedCost": null,
+          "unallocatedCost": null,
+          "unallocatedSharePct": null,
+          "activeAnomalyCount": null,
+          "highSeverityAnomalyCount": null,
+          "recordRetentionRatePct": null,
+          "unavailableMetrics": [
+            "allocatedCost",
+            "unallocatedCost",
+            "unallocatedSharePct",
+            "activeAnomalyCount",
+            "highSeverityAnomalyCount",
+            "recordRetentionRatePct"
+          ]
+        }
+      }
+    },
+    {
+      "id": "incomplete_previous",
+      "query": {
+        "date_start": "2026-12-02",
+        "date_end_exclusive": "2026-12-03",
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost"
+      },
+      "test_metadata": {
+        "current": {
+          "date": "2026-12-02",
+          "billingCurrency": "USD",
+          "billedCost": "51.0000000000000",
+          "effectiveCost": "41.0000000000000",
+          "complete": true
+        },
+        "previous": {
+          "date": "2026-12-01",
+          "billingCurrency": "USD",
+          "billedCost": "38.0000000000000",
+          "effectiveCost": "31.0000000000000",
+          "complete": false
+        },
+        "expected_eligibility": "incomplete_reporting_day"
+      },
+      "response": {
+        "schemaVersion": 1,
+        "snapshotId": "synthetic-downstream-01",
+        "asOf": "2026-12-03T12:00:00Z",
+        "isSynthetic": true,
+        "reportingCalendarId": "illustrative-only-yyyy-mm-dd",
+        "status": "ok",
+        "data": {
+          "billingCurrency": "USD",
+          "billingRecordCount": 1,
+          "effectiveCost": "41.0000000000000",
+          "billedCost": "51.0000000000000",
+          "listCost": null,
+          "contractedCost": null,
+          "providerCount": 1,
+          "serviceCount": 1,
+          "accountCount": 1,
+          "billedVsEffectiveVariance": null,
+          "creditsAndAdjustmentsTotal": null,
+          "latestDailyChangePct": null,
+          "allocatedCost": null,
+          "unallocatedCost": null,
+          "unallocatedSharePct": null,
+          "activeAnomalyCount": null,
+          "highSeverityAnomalyCount": null,
+          "recordRetentionRatePct": null,
+          "unavailableMetrics": [
+            "allocatedCost",
+            "unallocatedCost",
+            "unallocatedSharePct",
+            "activeAnomalyCount",
+            "highSeverityAnomalyCount",
+            "recordRetentionRatePct"
+          ]
+        }
+      }
+    }
+  ],
+  "unit_economics_cases": [
+    {
+      "id": "active_distinct",
+      "test_metadata": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-app",
+        "business_unit": null,
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "3.0000000000000",
+        "denominator_type": "ActiveUsers",
+        "denominator_value": 8,
+        "telemetry_state": "present"
+      },
+      "row": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-app",
+        "business_unit": null,
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "3.0000000000000",
+        "denominator_type": "ActiveUsers",
+        "denominator_value": 8,
+        "calculation_status": "calculated",
+        "unit_cost": "0.3750000000000"
+      }
+    },
+    {
+      "id": "zero_calls",
+      "test_metadata": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-app",
+        "business_unit": null,
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "3.0000000000000",
+        "denominator_type": "ApiCalls",
+        "denominator_value": 0,
+        "telemetry_state": "present"
+      },
+      "row": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-app",
+        "business_unit": null,
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "3.0000000000000",
+        "denominator_type": "ApiCalls",
+        "denominator_value": 0,
+        "calculation_status": "zero_denominator",
+        "unit_cost": null
+      }
+    },
+    {
+      "id": "missing_telemetry",
+      "test_metadata": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-unavailable",
+        "business_unit": null,
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "3.0000000000000",
+        "denominator_type": "ActiveUsers",
+        "denominator_value": null,
+        "telemetry_state": "absent"
+      },
+      "row": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-unavailable",
+        "business_unit": null,
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "3.0000000000000",
+        "denominator_type": "ActiveUsers",
+        "denominator_value": null,
+        "calculation_status": "missing_telemetry",
+        "unit_cost": null
+      }
+    },
+    {
+      "id": "missing_denominator_value",
+      "test_metadata": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-unavailable",
+        "business_unit": null,
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "3.0000000000000",
+        "denominator_type": "ApiCalls",
+        "denominator_value": null,
+        "telemetry_state": "present"
+      },
+      "row": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-unavailable",
+        "business_unit": null,
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "3.0000000000000",
+        "denominator_type": "ApiCalls",
+        "denominator_value": null,
+        "calculation_status": "missing_value",
+        "unit_cost": null
+      }
+    },
+    {
+      "id": "positive_tie_even_down",
+      "test_metadata": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-app",
+        "business_unit": null,
+        "billing_currency": "EUR",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "0.0000000000001",
+        "denominator_type": "ActiveUsers",
+        "denominator_value": 2,
+        "telemetry_state": "present"
+      },
+      "row": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-app",
+        "business_unit": null,
+        "billing_currency": "EUR",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "0.0000000000001",
+        "denominator_type": "ActiveUsers",
+        "denominator_value": 2,
+        "calculation_status": "calculated",
+        "unit_cost": "0.0000000000000"
+      }
+    },
+    {
+      "id": "positive_tie_even_up",
+      "test_metadata": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-app",
+        "business_unit": null,
+        "billing_currency": "EUR",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "0.0000000000003",
+        "denominator_type": "ApiCalls",
+        "denominator_value": 2,
+        "telemetry_state": "present"
+      },
+      "row": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-app",
+        "business_unit": null,
+        "billing_currency": "EUR",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "0.0000000000003",
+        "denominator_type": "ApiCalls",
+        "denominator_value": 2,
+        "calculation_status": "calculated",
+        "unit_cost": "0.0000000000002"
+      }
+    },
+    {
+      "id": "negative_tie_even",
+      "test_metadata": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-credit",
+        "business_unit": null,
+        "billing_currency": "EUR",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "-0.0000000000003",
+        "denominator_type": "ActiveUsers",
+        "denominator_value": 2,
+        "telemetry_state": "present"
+      },
+      "row": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-credit",
+        "business_unit": null,
+        "billing_currency": "EUR",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "-0.0000000000003",
+        "denominator_type": "ActiveUsers",
+        "denominator_value": 2,
+        "calculation_status": "calculated",
+        "unit_cost": "-0.0000000000002"
+      }
+    },
+    {
+      "id": "observed_zero_cost",
+      "test_metadata": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-free",
+        "business_unit": null,
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "0.0000000000000",
+        "denominator_type": "ActiveUsers",
+        "denominator_value": 2,
+        "telemetry_state": "present"
+      },
+      "row": {
+        "usage_date": "2026-12-02",
+        "application_id": "demo-free",
+        "business_unit": null,
+        "billing_currency": "USD",
+        "cost_measure": "EffectiveCost",
+        "allocated_cost": "0.0000000000000",
+        "denominator_type": "ActiveUsers",
+        "denominator_value": 2,
+        "calculation_status": "calculated",
+        "unit_cost": "0.0000000000000"
+      }
+    }
+  ]
+}
