@@ -1,0 +1,6 @@
+# Temporary integration testing
+/integration/
+
+# Python cache
+__pycache__/
+*.pyc[cod]
