@@ -1,0 +1,171 @@
+"""Acceptance checks for the portable charge-grain billing interface."""
+
+from contextlib import closing
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from uuid import uuid4
+
+import duckdb
+import pytest
+
+from finopsflow_analytics.ue_synthetic_fixture import build_snapshot
+from finopsflow_analytics.unit_economics_billing import install_billing_input_view
+
+
+VIEW = "mart.unit_economics_billing_input"
+D = Decimal
+EXPECTED_SCHEMA = """
+source_file_id UUID
+logical_record_ordinal BIGINT
+run_id UUID
+usage_date DATE
+billing_period_start_utc TIMESTAMP WITH TIME ZONE
+billing_period_end_utc TIMESTAMP WITH TIME ZONE
+charge_period_start_local TIMESTAMP
+charge_period_start_utc TIMESTAMP WITH TIME ZONE
+charge_period_start_raw VARCHAR
+provider_name VARCHAR
+billing_account_id VARCHAR
+resource_id VARCHAR
+service_name VARCHAR
+service_category VARCHAR
+region_id VARCHAR
+charge_category VARCHAR
+billing_currency VARCHAR
+effective_cost DECIMAL(24,13)
+billed_cost DECIMAL(24,13)
+consumed_quantity DECIMAL(35,17)
+consumed_unit VARCHAR
+pricing_quantity DECIMAL(24,13)
+pricing_unit VARCHAR
+eligibility_status VARCHAR
+eligibility_reason VARCHAR
+"""
+
+
+@pytest.fixture(scope="module")
+def snapshot(tmp_path_factory):
+    return build_snapshot(tmp_path_factory.mktemp("ue"))
+
+
+def _rows(path, sql):
+    with closing(duckdb.connect(str(path), read_only=True, config={"threads": 1, "memory_limit": "256MB"})) as con:
+        return con.execute(sql).fetchall()
+
+
+def test_v1_population_and_lineage(snapshot):
+    assert _rows(snapshot, "SELECT version FROM meta.schema_migrations") == [(1,)]
+    assert _rows(snapshot, "SELECT schema_name FROM information_schema.schemata WHERE schema_name IN "
+                 "('meta', 'raw', 'stg', 'int', 'mart') ORDER BY 1") == [
+        (name,) for name in ("int", "mart", "meta", "raw", "stg")
+    ]
+    assert _rows(snapshot, "SELECT status FROM meta.ingestion_runs") == [("succeeded",)]
+    assert _rows(snapshot, f"""
+        SELECT count(*), count(DISTINCT (v.source_file_id, v.logical_record_ordinal)),
+               count(r.run_id), count(f.source_file_id)
+        FROM {VIEW} AS v
+        LEFT JOIN meta.ingestion_runs AS r
+          ON v.source_file_id = r.source_file_id AND v.run_id = r.run_id AND r.status = 'succeeded'
+        LEFT JOIN meta.source_files AS f ON v.source_file_id = f.source_file_id
+    """) == [(14, 14, 14, 14)]
+    assert _rows(snapshot, "SELECT count(*) FROM stg.billing_charges") == [(14,)]
+
+
+def test_exact_view_schema(snapshot):
+    assert [f"{row[0]} {row[1]}" for row in _rows(snapshot, f"DESCRIBE {VIEW}")] == EXPECTED_SCHEMA.strip().splitlines()
+
+
+def test_independent_exact_financial_totals(snapshot):
+    assert _rows(snapshot, f"""
+        SELECT billing_currency, count(*), count(effective_cost), count(billed_cost),
+               sum(effective_cost), sum(billed_cost)
+        FROM {VIEW} GROUP BY 1 ORDER BY 1 NULLS LAST
+    """) == [
+        ("EUR", 4, 4, 4, D("80"), D("83")),
+        ("USD", 8, 7, 8, D("215"), D("238.5")),
+        (None, 2, 1, 1, D("0"), D("0")),
+    ]
+    assert _rows(snapshot, f"""
+        SELECT logical_record_ordinal, billing_currency, effective_cost, billed_cost
+        FROM {VIEW} WHERE logical_record_ordinal IN (2, 3, 6, 7, 14) ORDER BY 1
+    """) == [
+        (2, "USD", D("-20"), D("-20")), (3, "USD", D("0"), D("0")),
+        (6, "USD", None, D("7")), (7, None, D("0"), D("0")), (14, None, None, None),
+    ]
+
+
+def test_policy_attribution_and_multiple_issues(snapshot):
+    assert _rows(snapshot, f"""
+        SELECT eligibility_status, list(logical_record_ordinal ORDER BY logical_record_ordinal)
+        FROM {VIEW} GROUP BY 1 ORDER BY 1
+    """) == [
+        ("cost_unavailable", [6]), ("currency_missing", [7]), ("date_unresolved", [8, 14]),
+        ("policy_excluded", [9]), ("ready", [1, 2, 3, 4, 5, 10, 11, 12, 13]),
+    ]
+    assert _rows(snapshot, f"""
+        SELECT usage_date, charge_period_start_raw, charge_period_start_local,
+               charge_period_start_utc, billing_period_start_utc, billing_period_end_utc,
+               eligibility_reason FROM {VIEW} WHERE logical_record_ordinal = 14
+    """) == [(None, "2026-12-01 23:59:59", None, None, None, None,
+             "reporting_date_unresolved;billing_currency_missing;effective_cost_unavailable")]
+    assert _rows(snapshot, f"""
+        SELECT usage_date, provider_name, billing_account_id, resource_id, service_name,
+               service_category, region_id, charge_category, consumed_quantity, consumed_unit,
+               pricing_quantity, pricing_unit FROM {VIEW} WHERE logical_record_ordinal = 10
+    """) == [(date(2026, 12, 1), "Example Cloud EU", "demo-eu", "storage", "Object Storage",
+             "Storage", "demo-eur", "Usage", D("1.00000000000000001"), "GB", D("1.25"), "GB")]
+
+
+def test_read_only_separate_process_and_regeneration(snapshot, tmp_path):
+    generated = build_snapshot(tmp_path)
+    assert generated.parent.parent == tmp_path.resolve()
+    assert generated != snapshot and not generated.with_suffix(".duckdb.wal").exists()
+    logical = f"SELECT * EXCLUDE (run_id, source_file_id) FROM {VIEW} ORDER BY logical_record_ordinal"
+    assert _rows(generated, logical) == _rows(snapshot, logical)
+    script = f"""
+import sys
+import duckdb
+with duckdb.connect(sys.argv[1], read_only=True, config={{'threads': 1, 'memory_limit': '256MB'}}) as con:
+    assert con.execute('SELECT count(*) FROM {VIEW}').fetchone() == (14,)
+    try:
+        con.execute('DELETE FROM stg.billing_charges')
+    except duckdb.Error:
+        pass
+    else:
+        raise AssertionError('read-only database accepted a write')
+"""
+    subprocess.run([sys.executable, "-I", "-c", script, str(generated)], check=True)
+    with pytest.raises(FileNotFoundError):
+        build_snapshot(Path(tmp_path / "absent-parent"))
+
+
+def test_policy_invalid_and_default(snapshot, tmp_path):
+    copied = shutil.copyfile(snapshot, tmp_path / "policy.duckdb")
+    with closing(duckdb.connect(str(copied), config={"threads": 1, "memory_limit": "256MB"})) as con:
+        key = con.execute(f"SELECT source_file_id FROM {VIEW} WHERE logical_record_ordinal = 1").fetchone()[0]
+        entry = (key, 1, date(2026, 12, 1), False)
+        with pytest.raises(duckdb.ConstraintException):
+            install_billing_input_view(con, fixture_policy=[entry, entry])
+        with pytest.raises(ValueError, match="cover every billing key"):
+            install_billing_input_view(con, fixture_policy=[entry])
+        assert con.execute(f"SELECT count(*) FROM {VIEW} WHERE eligibility_status = 'ready'").fetchone() == (9,)
+        install_billing_input_view(con)
+        assert con.execute(f"SELECT count(*) FROM {VIEW} WHERE usage_date IS NULL "
+                           "AND eligibility_status = 'date_unresolved'").fetchone() == (14,)
+
+
+@pytest.mark.parametrize("defect", ["orphan_source", "orphan_run", "non_succeeded_run"])
+def test_install_rejects_defective_lineage(snapshot, tmp_path, defect):
+    copied = shutil.copyfile(snapshot, tmp_path / "lineage.duckdb")
+    with closing(duckdb.connect(str(copied), config={"threads": 1, "memory_limit": "256MB"})) as con:
+        if defect == "non_succeeded_run":
+            con.execute("UPDATE meta.ingestion_runs SET status = 'failed'")
+        else:
+            column = {"orphan_source": "source_file_id", "orphan_run": "run_id"}[defect]
+            con.execute(f"UPDATE stg.billing_charges SET {column} = ? WHERE logical_record_ordinal = 1", [uuid4()])
+        with pytest.raises(ValueError, match="invalid succeeded-run lineage"):
+            install_billing_input_view(con)

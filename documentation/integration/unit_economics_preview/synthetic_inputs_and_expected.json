@@ -1,0 +1,122 @@
+{
+  "allocations": [
+    {
+      "provider_name": "Example Cloud US",
+      "billing_account_id": "demo-us",
+      "resource_id": "cpu",
+      "application_id": "demo-app",
+      "allocation_weight": "1"
+    },
+    {
+      "provider_name": "Example Cloud EU",
+      "billing_account_id": "demo-eu",
+      "resource_id": "storage",
+      "application_id": "demo-app",
+      "allocation_weight": "1"
+    }
+  ],
+  "telemetry": [
+    {
+      "usage_date": "2026-12-01",
+      "application_id": "demo-app",
+      "business_unit": "Synthetic Demo",
+      "active_users": 10,
+      "api_calls": 100
+    },
+    {
+      "usage_date": "2026-12-02",
+      "application_id": "demo-app",
+      "business_unit": "Synthetic Demo",
+      "active_users": 15,
+      "api_calls": 150
+    },
+    {
+      "usage_date": "2026-12-02",
+      "application_id": "telemetry-only",
+      "business_unit": "Synthetic Demo",
+      "active_users": 5,
+      "api_calls": 10
+    }
+  ],
+  "expected_metrics": [
+    {
+      "usage_date": "2026-12-01",
+      "application_id": "demo-app",
+      "business_unit": "Synthetic Demo",
+      "billing_currency": "EUR",
+      "allocated_cost": "35",
+      "active_users": 10,
+      "api_calls": 100,
+      "cost_per_active_user": "3.5",
+      "cost_per_active_user_status": "calculated",
+      "cost_per_api_call": "0.35",
+      "cost_per_api_call_status": "calculated",
+      "daily_cloud_cost_change_pct": null,
+      "daily_cloud_cost_change_status": "previous_day_missing"
+    },
+    {
+      "usage_date": "2026-12-01",
+      "application_id": "demo-app",
+      "business_unit": "Synthetic Demo",
+      "billing_currency": "USD",
+      "allocated_cost": "80",
+      "active_users": 10,
+      "api_calls": 100,
+      "cost_per_active_user": "8",
+      "cost_per_active_user_status": "calculated",
+      "cost_per_api_call": "0.8",
+      "cost_per_api_call_status": "calculated",
+      "daily_cloud_cost_change_pct": null,
+      "daily_cloud_cost_change_status": "previous_day_missing"
+    },
+    {
+      "usage_date": "2026-12-02",
+      "application_id": "demo-app",
+      "business_unit": "Synthetic Demo",
+      "billing_currency": "EUR",
+      "allocated_cost": "45",
+      "active_users": 15,
+      "api_calls": 150,
+      "cost_per_active_user": "3",
+      "cost_per_active_user_status": "calculated",
+      "cost_per_api_call": "0.3",
+      "cost_per_api_call_status": "calculated",
+      "daily_cloud_cost_change_status": "calculated"
+    },
+    {
+      "usage_date": "2026-12-02",
+      "application_id": "demo-app",
+      "business_unit": "Synthetic Demo",
+      "billing_currency": "USD",
+      "allocated_cost": "120",
+      "active_users": 15,
+      "api_calls": 150,
+      "cost_per_active_user": "8",
+      "cost_per_active_user_status": "calculated",
+      "cost_per_api_call": "0.8",
+      "cost_per_api_call_status": "calculated",
+      "daily_cloud_cost_change_pct": "50",
+      "daily_cloud_cost_change_status": "calculated"
+    }
+  ],
+  "expected_unallocated_costs": [
+    {
+      "usage_date": "2026-12-02",
+      "billing_currency": "USD",
+      "provider_name": "Example Cloud US",
+      "billing_account_id": "demo-us",
+      "resource_id": "unmapped",
+      "effective_cost": "10",
+      "reason": "missing_allocation",
+      "logical_csv_record_ordinal": 5
+    }
+  ],
+  "expected_unmatched_telemetry": [
+    {
+      "usage_date": "2026-12-02",
+      "application_id": "telemetry-only",
+      "business_unit": "Synthetic Demo",
+      "reason": "missing_allocated_cost"
+    }
+  ]
+}
