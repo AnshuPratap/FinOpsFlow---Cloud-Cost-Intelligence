@@ -1,8 +1,11 @@
-"""Small Unit Economics prototype using caller-supplied billing, allocation, and telemetry rows.
+"""Unit Economics calculations for FinOpsFlow.
 
-The module intentionally does not read Parquet or choose a reporting timezone.
-Callers provide usage_date after applying the agreed reporting calendar.
+This module is deliberately independent of DuckDB and Parquet. Pass rows from
+the approved billing interface, allocation mapping, and application telemetry.
+
+Money is kept as Decimal. Do not convert monetary inputs to float.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -15,7 +18,7 @@ ResourceKey = tuple[str, str, str]
 
 
 class UnitEconomicsInputError(ValueError):
-    """Raised when required Unit Economics inputs are invalid or ambiguous."""
+    """Raised when Unit Economics input data is invalid or ambiguous."""
 
 
 def _field(row: Record, *names: str) -> Any:
@@ -39,19 +42,25 @@ def _required_text(row: Record, label: str, *names: str) -> str:
     return value
 
 
-def _parse_date(value: Any) -> date:
+def _parse_date(value: Any, label: str = "usage_date", *, allow_none: bool = False) -> date | None:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        if allow_none:
+            return None
+        raise UnitEconomicsInputError(f"{label} is required")
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
         return value
-    if not isinstance(value, str) or not value.strip():
-        raise UnitEconomicsInputError("usage_date is required")
-    try:
-        return date.fromisoformat(value.strip())
-    except ValueError as exc:
-        raise UnitEconomicsInputError(
-            f"Invalid usage_date: {value!r}; expected YYYY-MM-DD"
-        ) from exc
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value.strip())
+        except ValueError as exc:
+            raise UnitEconomicsInputError(
+                f"Invalid {label}: {value!r}; expected YYYY-MM-DD"
+            ) from exc
+    raise UnitEconomicsInputError(
+        f"Invalid {label}: expected a date, datetime, or YYYY-MM-DD string"
+    )
 
 
 def _decimal(value: Any, label: str, *, allow_missing: bool = False) -> Decimal | None:
@@ -61,7 +70,7 @@ def _decimal(value: Any, label: str, *, allow_missing: bool = False) -> Decimal 
         raise UnitEconomicsInputError(f"Missing required value: {label}")
     if isinstance(value, bool) or isinstance(value, float):
         raise UnitEconomicsInputError(
-            f"{label} must be exact text, integer, or Decimal; floating point is not accepted"
+            f"{label} must be exact text, integer, or Decimal; float is not accepted"
         )
     try:
         result = value if isinstance(value, Decimal) else Decimal(str(value).strip())
@@ -77,20 +86,15 @@ def _count(value: Any, label: str) -> int | None:
         return None
     if isinstance(value, bool):
         raise UnitEconomicsInputError(f"{label} must be a non-negative integer")
-    try:
-        if isinstance(value, int):
-            result = value
-        elif isinstance(value, str):
-            token = value.strip()
-            if not token.isascii() or not token.lstrip("+").isdigit():
-                raise ValueError
-            result = int(token)
-        else:
-            raise ValueError
-    except ValueError as exc:
-        raise UnitEconomicsInputError(
-            f"{label} must be a non-negative integer"
-        ) from exc
+    if isinstance(value, int):
+        result = value
+    elif isinstance(value, str):
+        token = value.strip()
+        if not token.isascii() or not token.lstrip("+").isdigit():
+            raise UnitEconomicsInputError(f"{label} must be a non-negative integer")
+        result = int(token)
+    else:
+                raise UnitEconomicsInputError(f"{label} must be a non-negative integer")
     if result < 0:
         raise UnitEconomicsInputError(f"{label} must be non-negative")
     return result
@@ -106,14 +110,20 @@ def _resource_key(row: Record) -> tuple[ResourceKey | None, str | None]:
         return None, "missing_provider_name"
     if account is None:
         return None, "missing_billing_account_id"
-    return (provider.upper(), account, resource), None
+    return (provider.casefold(), account, resource), None
 
 
 def _build_allocations(
     allocation_rows: Iterable[Record],
-) -> dict[ResourceKey, tuple[tuple[str, Decimal], ...]]:
-    grouped: dict[ResourceKey, list[tuple[str, Decimal]]] = {}
-    seen: set[tuple[ResourceKey, str]] = set()
+) -> dict[ResourceKey, list[dict[str, Any]]]:
+    """Build date-effective allocation versions.
+
+    effective_from/effective_to are inclusive. Both may be omitted for a
+    static mapping. Rows belonging to one version must share the same date
+    range and their weights must total exactly 1.
+    """
+    grouped: dict[tuple[ResourceKey, date | None, date | None], list[tuple[str, Decimal]]] = {}
+    seen: set[tuple[ResourceKey, date | None, date | None, str]] = set()
 
     for row in allocation_rows:
         key, reason = _resource_key(row)
@@ -121,7 +131,10 @@ def _build_allocations(
             raise UnitEconomicsInputError(
                 f"Allocation row has an incomplete resource key: {reason}"
             )
-        app_id = _required_text(row, "application_id", "application_id", "ApplicationId")
+
+        app_id = _required_text(
+            row, "application_id", "application_id", "ApplicationId"
+        )
         weight = _decimal(
             _field(row, "allocation_weight", "AllocationWeight"),
             "allocation_weight",
@@ -131,26 +144,82 @@ def _build_allocations(
             raise UnitEconomicsInputError(
                 "allocation_weight must be greater than 0 and at most 1"
             )
-        pair = (key, app_id)
-        if pair in seen:
+
+        effective_from = _parse_date(
+            _field(row, "effective_from", "EffectiveFrom"),
+            "effective_from",
+            allow_none=True,
+        )
+        effective_to = _parse_date(
+            _field(row, "effective_to", "EffectiveTo"),
+            "effective_to",
+            allow_none=True,
+        )
+        if effective_from is not None and effective_to is not None and effective_to < effective_from:
+            raise UnitEconomicsInputError(
+                "effective_to cannot be earlier than effective_from"
+            )
+
+        version_key = (key, effective_from, effective_to)
+        duplicate_key = (*version_key, app_id)
+        if duplicate_key in seen:
             raise UnitEconomicsInputError(
                 f"Duplicate allocation mapping for resource and application: {app_id}"
             )
-        seen.add(pair)
-        grouped.setdefault(key, []).append((app_id, weight))
+        seen.add(duplicate_key)
+        grouped.setdefault(version_key, []).append((app_id, weight))
 
-    result = {}
-    for key, entries in grouped.items():
+    result: dict[ResourceKey, list[dict[str, Any]]] = {}
+    for (key, start, end), entries in grouped.items():
         total = sum((weight for _, weight in entries), Decimal("0"))
         if total != Decimal("1"):
             raise UnitEconomicsInputError(
-                f"Allocation weights for resource {key[2]!r} must sum to 1; got {total}"
+                f"Allocation weights for resource {key[2]!r} "
+                f"({start} to {end}) must sum to 1; got {total}"
             )
-        result[key] = tuple(sorted(entries, key=lambda item: item[0]))
+        version = {
+            "effective_from": start,
+            "effective_to": end,
+            "entries": tuple(sorted(entries, key=lambda item: item[0])),
+        }
+        result.setdefault(key, []).append(version)
+
+    for key, versions in result.items():
+        versions.sort(key=lambda item: item["effective_from"] or date.min)
+        for index, current in enumerate(versions):
+            for other in versions[index + 1:]:
+                current_start = current["effective_from"] or date.min
+                current_end = current["effective_to"] or date.max
+                other_start = other["effective_from"] or date.min
+                other_end = other["effective_to"] or date.max
+                if max(current_start, other_start) <= min(current_end, other_end):
+                    raise UnitEconomicsInputError(
+                        f"Overlapping allocation effective dates for resource {key[2]!r}"
+                    )
     return result
 
 
-def _unit_cost(cost: Decimal, denominator: int | None, status: str) -> tuple[Decimal | None, str]:
+def _allocations_for_day(
+    versions: list[dict[str, Any]] | None, day: date
+) -> tuple[tuple[str, Decimal], ...] | None:
+    if not versions:
+        return None
+    matches = []
+    for version in versions:
+        start = version["effective_from"]
+        end = version["effective_to"]
+        if (start is None or day >= start) and (end is None or day <= end):
+            matches.append(version["entries"])
+    if len(matches) > 1:
+        raise UnitEconomicsInputError(
+            f"More than one allocation version applies on {day.isoformat()}"
+        )
+    return matches[0] if matches else None
+
+
+def _unit_cost(
+    cost: Decimal, denominator: int | None, status: str
+) -> tuple[Decimal | None, str]:
     if status == "missing_telemetry":
         return None, status
     if denominator is None:
@@ -167,19 +236,28 @@ def calculate_unit_economics(
     allocation_rows: Iterable[Record],
     telemetry_rows: Iterable[Record],
 ) -> dict[str, list[dict[str, Any]]]:
-    """Allocate resource costs, then calculate daily per-user and per-call costs.
+    """Allocate costs and calculate daily cost per active user/API call.
 
-    Billing rows use Analytics staging names (or source-name aliases) plus a
-    caller-derived usage_date. Allocation weights are exact Decimal-compatible
-    values and must total 1 for each provider/account/resource. Telemetry must
-    contain at most one row per usage_date and application_id.
+    Billing rows require usage_date, billing_currency, effective_cost,
+    provider_name, billing_account_id, and resource_id (the last three may be
+    absent, in which case the cost is reported as unallocated).
+
+        Allocation rows require provider_name, billing_account_id, resource_id,
+    application_id, and allocation_weight. Optional effective_from and
+    effective_to dates make mappings date-effective; dates are inclusive.
+
+    Telemetry rows require usage_date and application_id. active_users and
+    api_calls may be missing, but when supplied must be non-negative integers.
     """
     allocations = _build_allocations(allocation_rows)
-    telemetry: dict[tuple[date, str], dict[str, Any]] = {}
 
+    telemetry: dict[tuple[date, str], dict[str, Any]] = {}
     for row in telemetry_rows:
         day = _parse_date(_field(row, "usage_date", "UsageDate"))
-        app_id = _required_text(row, "application_id", "application_id", "ApplicationId")
+        assert day is not None
+        app_id = _required_text(
+            row, "application_id", "application_id", "ApplicationId"
+        )
         key = (day, app_id)
         if key in telemetry:
             raise UnitEconomicsInputError(
@@ -190,26 +268,31 @@ def calculate_unit_economics(
             "active_users": _count(
                 _field(row, "active_users", "ActiveUsers"), "active_users"
             ),
-            "api_calls": _count(_field(row, "api_calls", "ApiCalls"), "api_calls"),
+            "api_calls": _count(
+                _field(row, "api_calls", "ApiCalls"), "api_calls"
+            ),
         }
 
     allocated: dict[tuple[date, str, str], Decimal] = {}
     unallocated: list[dict[str, Any]] = []
+
     for row in billing_rows:
         day = _parse_date(_field(row, "usage_date", "UsageDate"))
-        currency = _required_text(row, "billing_currency", "billing_currency", "BillingCurrency")
+        assert day is not None
+        currency = _required_text(
+            row, "billing_currency", "billing_currency", "BillingCurrency"
+        ).upper()
         cost = _decimal(
             _field(row, "effective_cost", "EffectiveCost"), "effective_cost"
         )
         assert cost is not None
+
         resource_key, key_issue = _resource_key(row)
-        weights = allocations.get(resource_key) if resource_key is not None else None
+        versions = allocations.get(resource_key) if resource_key is not None else None
+        weights = _allocations_for_day(versions, day) if versions else None
 
         if key_issue is not None or not weights:
-            provenance = _field(
-                row, "logical_csv_record_ordinal", "logical_record_ordinal"
-            )
-            unallocated_row = {
+            unallocated_row: dict[str, Any] = {
                 "usage_date": day.isoformat(),
                 "billing_currency": currency,
                 "provider_name": _text(_field(row, "provider_name", "ProviderName")),
@@ -220,8 +303,17 @@ def calculate_unit_economics(
                 "effective_cost": cost,
                 "reason": key_issue or "missing_allocation",
             }
-            if provenance is not None:
-                unallocated_row["logical_csv_record_ordinal"] = provenance
+            source_file_id = _field(row, "source_file_id", "SourceFileId")
+            ordinal = _field(
+                row,
+                "logical_record_ordinal",
+                "logical_csv_record_ordinal",
+                "LogicalRecordOrdinal",
+            )
+            if source_file_id is not None:
+                unallocated_row["source_file_id"] = source_file_id
+            if ordinal is not None:
+                unallocated_row["logical_record_ordinal"] = ordinal
             unallocated.append(unallocated_row)
             continue
 
@@ -229,9 +321,9 @@ def calculate_unit_economics(
             context.prec = 50
             for app_id, weight in weights:
                 metric_key = (day, app_id, currency)
-                allocated[metric_key] = allocated.get(metric_key, Decimal("0")) + (
-                    cost * weight
-                )
+                allocated[metric_key] = allocated.get(
+                    metric_key, Decimal("0")
+                ) + (cost * weight)
 
     metrics: list[dict[str, Any]] = []
     for day, app_id, currency in sorted(
@@ -239,6 +331,7 @@ def calculate_unit_economics(
     ):
         cost = allocated[(day, app_id, currency)]
         usage = telemetry.get((day, app_id))
+
         if usage is None:
             active_users = api_calls = None
             business_unit = None
@@ -252,8 +345,7 @@ def calculate_unit_economics(
         user_cost, user_status = _unit_cost(cost, active_users, telemetry_state)
         call_cost, call_status = _unit_cost(cost, api_calls, telemetry_state)
 
-        previous_day = day - timedelta(days=1)
-        previous_key = (previous_day, app_id, currency)
+        previous_key = (day - timedelta(days=1), app_id, currency)
         if previous_key not in allocated:
             daily_change = None
             change_status = "previous_day_missing"
@@ -286,8 +378,8 @@ def calculate_unit_economics(
             "daily_cloud_cost_change_status": change_status,
         })
 
-    allocated_app_days = {(day, app) for day, app, _ in allocated}
-    unmatched_telemetry = []
+    allocated_app_days = {(day, app_id) for day, app_id, _ in allocated}
+    unmatched_telemetry: list[dict[str, Any]] = []
     for (day, app_id), usage in sorted(telemetry.items()):
         if (day, app_id) not in allocated_app_days:
             unmatched_telemetry.append({
