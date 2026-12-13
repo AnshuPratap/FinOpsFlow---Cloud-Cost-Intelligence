@@ -137,7 +137,15 @@ Use a complete local TOML override with a disposable database path such as `.loc
 & .\.venv\Scripts\python.exe -m finopsflow_analytics migrate --config config/analytics.local.toml
 ```
 
-The explicit `migrate` command requires an existing database with the five foundation schemas and an explicit configuration. Version 1 creates the billing tables and writes the version, migration name, DDL checksum and application instant to `meta.schema_migrations` in one transaction. Repeating the command verifies the ledger, table definitions and absence of unexpected standalone unique indexes on managed tables. It reports incompatible tables, unversioned name collisions, or an unexpected version or checksum and preserves existing data. Keep writes serial and use a disposable copy for acceptance testing.
+The explicit `migrate` command requires an existing database with the five foundation schemas and an explicit configuration. The default target is v1, which preserves compatibility with the synthetic database generator and v1 fixture writer. The command verifies the registered ledger and managed table definitions and rejects unexpected standalone unique indexes. Empty or incompatible ledgers and partial managed catalogs require reconciliation.
+
+For disposable v2 acceptance, use a configuration that points to a newly initialized fixture or a disposable canonical v1 database. The explicit target adds the empty artifact evidence relation. The existing fixture writer refuses v2 databases.
+
+```powershell
+& .\.venv\Scripts\python.exe -m finopsflow_analytics migrate --config '.local/disposable/analytics.toml' --target-version 2
+```
+
+Repeated migration to the current version is a no-op. The dispatcher rejects downgrades. Keep writes serial, inspect uncertain outcomes before retrying, and obtain separate authorization for any live migration. [Artifact metadata v2 contract](documentation/integration/artifact_metadata_v2.md)
 
 | Relation | Purpose |
 |---|---|

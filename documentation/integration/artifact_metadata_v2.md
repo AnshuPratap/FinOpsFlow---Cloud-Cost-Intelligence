@@ -1,11 +1,10 @@
 # Artifact metadata v2
 
-**Team review draft 0.1. Proposed migration v2.**
-Anshu and Hitha agreed to the separate artifact table. Field definitions, exact constraints, version registration and migration execution remain open. The existing implementation is the bounded v1 fixture path on DuckDB 2.0.1.
+**M01–M03 approved. Phase 7E implemented the schema-only migration for disposable verification on DuckDB 2.0.1.** The v2 writer, replay, and live rollout remain separate work.
 
 | Field | Type | Null / default | Rule, purpose and example |
 |---|---|---|---|
-| run_id | UUID | NOT NULL via PK; none | One evidence row per successful run; mirrors meta.ingestion_runs.run_id. Example 00000000-0000-4000-8000-000000000001. |
+| run_id | UUID | NOT NULL via PK; none | One evidence row per run. A future writer must verify successful status before publishing evidence. Example 00000000-0000-4000-8000-000000000001. |
 | source_file_id | UUID | NOT NULL; none | Same source as parent run; composite FK to meta.ingestion_runs(source_file_id, run_id), which is already unique and references meta.source_files. Example 00000000-0000-4000-8000-000000000002. |
 | artifact_sha256 | VARCHAR | NOT NULL; none | Lowercase hex, exactly 64 characters of verified finalized normalized Parquet SHA-256; example 64 lowercase a characters. Not original-file SHA-256, not globally unique. |
 | artifact_size_bytes | BIGINT | NOT NULL; none | Positive verified exact byte count; example 4096. Maps from manifest size_bytes, not raw decompressed or compressed bytes. |
@@ -20,23 +19,34 @@ CREATE TABLE meta.ingestion_run_artifacts (
     artifact_sha256 VARCHAR NOT NULL
         CHECK (regexp_full_match(artifact_sha256, '[0-9a-f]{64}')),
     artifact_size_bytes BIGINT NOT NULL CHECK (artifact_size_bytes > 0),
-    artifact_locator VARCHAR NOT NULL
-        CHECK (length(artifact_locator) BETWEEN 1 AND 512
-           AND regexp_full_match(artifact_locator, '[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*')
-           AND NOT regexp_matches(artifact_locator, '(^|/)[.]{1,2}(/|$)')
-           AND NOT regexp_matches(artifact_locator, '[.](/|$)')),
+    artifact_locator VARCHAR NOT NULL CHECK (
+        length(artifact_locator) BETWEEN 1 AND 512
+        AND regexp_full_match(artifact_locator, '[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*')
+        AND NOT regexp_matches(artifact_locator, '[.](/|$)')
+    ),
     manifest_version INTEGER NOT NULL CHECK (manifest_version > 0),
-    normalized_contract_version VARCHAR NOT NULL
-        CHECK (length(normalized_contract_version) BETWEEN 1 AND 64
-           AND regexp_full_match(normalized_contract_version, '[a-z0-9]+([._-][a-z0-9]+)*')),
+    normalized_contract_version VARCHAR NOT NULL CHECK (
+        length(normalized_contract_version) BETWEEN 1 AND 64
+        AND regexp_full_match(normalized_contract_version, '[a-z0-9]+([._-][a-z0-9]+)*')
+    ),
     FOREIGN KEY (source_file_id, run_id)
         REFERENCES meta.ingestion_runs (source_file_id, run_id)
 );
 ```
-The design adds one table with a run PK, a same-schema pair FK and field checks. The v1 manifest additionally limits paths to 16 segments of at most 128 characters, requires an alphanumeric or underscore segment start, forbids Windows device names and requires a `.parquet` suffix (case-insensitive). For example, SQL accepts `normalized/example.csv` and `normalized/CON.parquet`, while the manifest rejects both. File and alias checks still apply during verified staging. No original checksum, timestamp, status or bytes duplication. FK checks parent identity, **not** succeeded. One writer: while publishing verified snapshot, insert charges/issues, update parent to succeeded, verify exactly one succeeded state/source match, and insert evidence and commit atomically. A failed attempt cannot create durable success evidence. Enforce append-only evidence via controlled writer interface and file ownership; DuckDB DDL here does not enforce immutability against arbitrary process access. Multiple committed evidence associations per original are treated as ambiguous, not resolved by selecting latest. Replay no-op requires exact matching hash/size/version/locator, verified incoming bytes and unique prior succeeded evidence. Legacy v1 cannot be certified by locator alone; no backfill. Corrected, recompressed, relocated and multipart inputs require separate policies.
+The v2 ledger row uses version `2` and name `ingestion_run_artifact_evidence`. Its approved SHA-256 is `46f6cade32106e0a27b47aa46a1ad38f5acb87c2e0a430a83efc761c85ca440d`. Normalize CRLF and bare CR to LF, strip outer whitespace once, and encode UTF-8 without a BOM. Preserve internal whitespace and the terminating semicolon. Omit the final newline. The earlier candidate with SHA-256 `7a9676c7d38331f227eefe1409192dcce3d4ace6c2c5cf9651926709e031ea42` is superseded.
 
-## Migration acceptance
-1. Preserve v1 table definitions, row data, identities and exact v1 ledger checksum. Baseline inventory on empty and populated disposable initialized v1; include positive and negative USD/EUR and missing-currency zero. Dispatcher validates a contiguous approved ledger v1 then v2, canonical expected names/hashes, exact column/constraint/index signatures and no incompatible overlapping catalog. Reject unknown versions, partial catalog, checksum drift and unexpected widening, orphan evidence or standalone conflicting indexes. Legacy v1 binary is expected to refuse a v2 ledger; plan compatible upgrade ordering, not mixed writers.
-2. Begin one transaction for additive DDL and deterministic checksummed v2 ledger row. Inject failure after DDL and before/after ledger insert but before commit; reopen independently and compare v1 catalog/rows/totals; successful reopen and a second dispatcher run must not change the ledger or data. Verify a tested checkpoint-consistent backup and separate restore plan before any later authorized active upgrade; never improvise downgrade.
-3. Exercise null/invalid SHA, size zero/negative/out-of-range, malformed path/version, duplicate run, mismatched parent pair, pending/failed parent, legitimate identical bytes under different sources and stale/ambiguous/missing evidence. For v2 application acceptance compare both money aggregates per currency before/after replay; include confirmed rollback, lost commit acknowledgment and multi-member rollback. No automatic retry where commit outcome is unknown.
-4. A disposable DuckDB 2.0.1 probe using the exact v1 parent definitions confirmed the proposed key and field constraints and demonstrated that pending and failed parents pass the FK. The probe checked the relation only. Migration, rollback/reopen acceptance and replay remain future tests.
+## Version selection and transaction
+
+`migrate_database(config)` and the CLI without `--target-version` target canonical v1. Select `migrate_database(config, target_version=2)` or `migrate --config <disposable-config> --target-version 2` explicitly for v2. Foundation initialization remains separate. The dispatcher accepts an initialized pristine foundation, canonical v1, or canonical v1 plus v2. It returns true when it applies a migration and false when the selected version is already current. Downgrades are rejected.
+
+The dispatcher checks the ledger and the exact managed relation signatures emitted by DuckDB. It rejects empty or malformed ledgers, gaps, unknown versions, missing or unregistered managed relations, views used as managed tables, altered constraints, and conflicting standalone unique indexes. Unrelated analytical objects such as the Unit Economics view and its fixture policy are outside the managed catalog.
+
+From a pristine foundation, the explicit v2 target applies both versions in one transaction. From canonical v1, it adds just the v2 table and ledger row. It validates the result before commit. The v1 checksum `9dd499d37821fbc2380a8e3afebf8624be9564e8c12010d78ae6d3c77cdaefdc`, existing ledger timestamp, data and UUIDs remain intact. The evidence table starts empty, with no historical backfill. The legacy fixture writer remains v1-only and rejects the v2 ledger before publication writes.
+
+For a failure before commit, the migrator rolls back. If commit or rollback cannot be confirmed, it closes the writer, attempts one read-only inspection of the catalog, ledger and evidence presence, and reports the observed state without retrying. Independent reopening after injected failures is part of disposable acceptance. Any active upgrade requires separate authorization and a verified backup and restore plan.
+
+## SQL and application responsibilities
+
+The key and shape checks admit equal digests across distinct valid runs. The foreign key validates the exact source/run pair, including pairs in pending or failed status. Positive version numbers and syntactically valid identifiers can still be unapproved. SQL accepts `normalized/example.csv` and `normalized/CON.parquet`. Filesystem containment, aliases and links, Windows reserved names, trusted version provenance, verified artifact bytes and parent success remain application responsibilities.
+
+A future v2-aware writer must publish evidence atomically with verified successful ingestion. Exact replay requires a unique, verified prior success and equality of all required artifact attributes and incoming bytes. A locator alone provides no replay evidence for legacy rows. These writer, provenance and replay checks remain deferred.

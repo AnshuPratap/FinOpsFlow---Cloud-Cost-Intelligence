@@ -1,4 +1,4 @@
-"""Physical billing contract and explicit v1 DuckDB migration."""
+"""Physical billing contract and explicit versioned DuckDB migrations."""
 
 from contextlib import closing
 from hashlib import sha256
@@ -140,10 +140,46 @@ _LEDGER = "meta.schema_migrations"
 _V1_NAME = "physical_billing_schema"
 _V1_VERSION = 1
 
+_V2_VERSION = 2
+_V2_NAME = "ingestion_run_artifact_evidence"
+_V2_TABLE = "meta.ingestion_run_artifacts"
+_V2_DDL = """
+CREATE TABLE meta.ingestion_run_artifacts (
+    run_id UUID PRIMARY KEY,
+    source_file_id UUID NOT NULL,
+    artifact_sha256 VARCHAR NOT NULL
+        CHECK (regexp_full_match(artifact_sha256, '[0-9a-f]{64}')),
+    artifact_size_bytes BIGINT NOT NULL CHECK (artifact_size_bytes > 0),
+    artifact_locator VARCHAR NOT NULL CHECK (
+        length(artifact_locator) BETWEEN 1 AND 512
+        AND regexp_full_match(artifact_locator, '[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*')
+        AND NOT regexp_matches(artifact_locator, '[.](/|$)')
+    ),
+    manifest_version INTEGER NOT NULL CHECK (manifest_version > 0),
+    normalized_contract_version VARCHAR NOT NULL CHECK (
+        length(normalized_contract_version) BETWEEN 1 AND 64
+        AND regexp_full_match(normalized_contract_version, '[a-z0-9]+([._-][a-z0-9]+)*')
+    ),
+    FOREIGN KEY (source_file_id, run_id)
+        REFERENCES meta.ingestion_runs (source_file_id, run_id)
+);
+"""
+_APPROVED_V2_CHECKSUM = "46f6cade32106e0a27b47aa46a1ad38f5acb87c2e0a430a83efc761c85ca440d"
+_MANAGED = {_LEDGER, *_V1_TABLES, _V2_TABLE}
+_INSERT_LEDGER = """
+    INSERT INTO meta.schema_migrations (version, migration_name, migration_sha256)
+    VALUES (?, ?, ?)
+"""
+_LedgerRecord = tuple[int, str, str]
+
 
 def _v1_checksum() -> str:
     # Encode the versioned DDL in execution order with platform-independent newlines.
     return sha256("\n".join(ddl.strip() for ddl in _V1_TABLES.values()).encode("utf-8")).hexdigest()
+
+
+def _v2_checksum() -> str:
+    return sha256(_V2_DDL.replace("\r\n", "\n").replace("\r", "\n").strip().encode("utf-8")).hexdigest()
 
 
 def _catalog_tables(connection: duckdb.DuckDBPyConnection) -> dict[str, tuple[str, str | None]]:
@@ -154,11 +190,12 @@ def _catalog_tables(connection: duckdb.DuckDBPyConnection) -> dict[str, tuple[st
         SELECT schema_name, view_name, 'view', NULL
         FROM duckdb_views() WHERE database_name = current_database() AND NOT internal
     """).fetchall()
-    return {f"{schema}.{name}": (kind, ddl) for schema, name, kind, ddl in rows}
+    return {f"{schema}.{name}".lower(): (kind, ddl) for schema, name, kind, ddl in rows}
 
 
-def _reference_catalog() -> dict[str, tuple[str, str | None]]:
-    # Let the running DuckDB version canonicalize types, checks and defaults for comparison.
+def _reference_catalog(version: int) -> dict[str, tuple[str, str | None]]:
+    # DuckDB emits CREATE TABLE signatures with ordered columns, types, defaults,
+    # nullability, and table constraints. Compare whole signatures on the same runtime.
     with closing(duckdb.connect(
         ":memory:",
         config={
@@ -174,24 +211,63 @@ def _reference_catalog() -> dict[str, tuple[str, str | None]]:
         reference.execute(_LEDGER_DDL)
         for ddl in _V1_TABLES.values():
             reference.execute(ddl)
+        if version == _V2_VERSION:
+            reference.execute(_V2_DDL)
         return _catalog_tables(reference)
 
 
-def migrate_database(config: DatabaseConfig) -> bool:
-    """Apply billing schema v1 to an initialized database. Return whether it was applied."""
-    checksum = _v1_checksum()
-    with connect_database(config) as connection:
-        try:
+class _MigrationOutcomeUncertain(Exception):
+    """The writer could not confirm commit or rollback."""
+
+
+def migrate_database(config: DatabaseConfig, *, target_version: int = 1) -> bool:
+    """Apply up to the explicit target on an initialized database; v1 is the default."""
+    if type(target_version) is not int or target_version not in (_V1_VERSION, _V2_VERSION):
+        raise AnalyticsError(f"Unsupported billing schema target version {target_version!r}.")
+    v2_checksum = _v2_checksum()
+    if v2_checksum != _APPROVED_V2_CHECKSUM:
+        raise AnalyticsError("Embedded billing schema v2 SQL checksum mismatch.")
+    records = {
+        _V1_VERSION: (_V1_VERSION, _V1_NAME, _v1_checksum()),
+        _V2_VERSION: (_V2_VERSION, _V2_NAME, v2_checksum),
+    }
+    try:
+        with connect_database(config) as connection:
             connection.execute("BEGIN TRANSACTION")
-            applied = _apply_v1(connection, checksum)
-            connection.execute("COMMIT")
-        except duckdb.Error as exc:
-            # Closing this dedicated connection rolls back an incomplete transaction.
-            raise AnalyticsError(f"Billing schema v1 migration failed for {config.path}: {exc}") from exc
+            try:
+                applied = _migrate_transaction(connection, target_version, records)
+            except Exception as exc:
+                try:
+                    connection.execute("ROLLBACK")
+                except duckdb.Error as rollback_error:
+                    raise _MigrationOutcomeUncertain("rollback failed") from rollback_error
+                if isinstance(exc, duckdb.Error):
+                    raise AnalyticsError(f"Billing schema v{target_version} migration failed: {exc}") from exc
+                raise
+            try:
+                connection.execute("COMMIT")
+            except duckdb.Error as exc:
+                raise _MigrationOutcomeUncertain("commit was not confirmed") from exc
+    except _MigrationOutcomeUncertain as exc:
+        # The dedicated writer has closed. Inspect once through a separate read-only
+        # connection, and report uncertainty even when the catalog looks canonical.
+        try:
+            with connect_database(config, read_only=True) as reopened:
+                reopened.execute("BEGIN TRANSACTION")
+                observed = _current_version(reopened, records)
+                state = f"canonical v{observed}" if observed else "pristine foundation"
+                if observed == _V2_VERSION:
+                    has_evidence = reopened.execute(
+                        "SELECT EXISTS (SELECT 1 FROM meta.ingestion_run_artifacts)"
+                    ).fetchone()[0]
+                    state += "; evidence rows " + ("present" if has_evidence else "absent")
+        except (AnalyticsError, duckdb.Error) as inspection:
+            state = f"inspection could not establish a canonical state ({inspection})"
+        raise AnalyticsError(f"Migration {exc}; read-only inspection: {state}. Do not retry automatically.") from exc
     return applied
 
 
-def _apply_v1(connection: duckdb.DuckDBPyConnection, checksum: str) -> bool:
+def _current_version(connection: duckdb.DuckDBPyConnection, records: dict[int, _LedgerRecord]) -> int:
     schemas = connection.execute("""
         SELECT schema_name FROM duckdb_schemas() WHERE database_name = current_database()
     """).fetchall()
@@ -200,43 +276,69 @@ def _apply_v1(connection: duckdb.DuckDBPyConnection, checksum: str) -> bool:
         raise AnalyticsError(f"Missing foundation schemas ({', '.join(sorted(missing))}). Run init first.")
 
     actual = _catalog_tables(connection)
-    if _LEDGER in actual:
-        expected = _reference_catalog()
-        if actual[_LEDGER] != expected[_LEDGER]:
-            raise AnalyticsError(f"Incompatible migration ledger {_LEDGER}.")
-        # Standalone unique indexes change accepted rows without changing the catalog's table DDL.
-        unique_indexes = connection.execute("""
-            SELECT schema_name || '.' || table_name, index_name
-            FROM duckdb_indexes()
-            WHERE database_name = current_database() AND is_unique
-            ORDER BY schema_name, table_name, index_name
-        """).fetchall()
-        for table, index in unique_indexes:
-            if table == _LEDGER or table in _V1_TABLES:
-                raise AnalyticsError(f"Unexpected unique index {index} on managed billing table {table}.")
-        records = connection.execute(
-            "SELECT version, migration_name, migration_sha256 FROM meta.schema_migrations ORDER BY version"
-        ).fetchall()
-        for version, name, recorded_checksum in records:
-            if version != _V1_VERSION:
-                raise AnalyticsError(f"Unsupported billing schema migration version {version}.")
-            if (name, recorded_checksum) != (_V1_NAME, checksum):
-                raise AnalyticsError("Billing schema v1 migration name or checksum mismatch.")
-        if records:
-            for table in _V1_TABLES:
-                if actual.get(table) != expected[table]:
-                    raise AnalyticsError(f"Incompatible or missing v1 billing table {table}.")
-            return False
-
-    conflicts = _V1_TABLES.keys() & actual.keys()
-    if conflicts:
-        raise AnalyticsError(f"Unversioned billing objects require reconciliation: {', '.join(sorted(conflicts))}.")
     if _LEDGER not in actual:
-        connection.execute(_LEDGER_DDL)
+        conflicts = _MANAGED & actual.keys()
+        if conflicts:
+            raise AnalyticsError(f"Unversioned billing objects require reconciliation: {', '.join(sorted(conflicts))}.")
+        return 0
+
+    expected_v1 = _reference_catalog(_V1_VERSION)
+    if actual[_LEDGER] != expected_v1[_LEDGER]:
+        raise AnalyticsError(f"Incompatible migration ledger {_LEDGER}.")
+    ledger = connection.execute(
+        "SELECT version, migration_name, migration_sha256 FROM meta.schema_migrations ORDER BY version"
+    ).fetchall()
+    versions = [entry[0] for entry in ledger]
+    for version in versions:
+        if version not in records:
+            raise AnalyticsError(f"Unsupported billing schema migration version {version}.")
+    if versions not in ([_V1_VERSION], [_V1_VERSION, _V2_VERSION]):
+        raise AnalyticsError("Invalid billing schema migration history: ledger is empty or has a version gap.")
+    for entry in ledger:
+        if entry != records[entry[0]]:
+            raise AnalyticsError(f"Billing schema v{entry[0]} migration name or checksum mismatch.")
+
+    for table in _V1_TABLES:
+        if actual.get(table) != expected_v1[table]:
+            raise AnalyticsError(f"Incompatible or missing v1 billing table {table}.")
+    current = versions[-1]
+    if current == _V2_VERSION:
+        if actual.get(_V2_TABLE) != _reference_catalog(_V2_VERSION)[_V2_TABLE]:
+            raise AnalyticsError(f"Incompatible or missing v2 billing table {_V2_TABLE}.")
+    elif _V2_TABLE in actual:
+        raise AnalyticsError(f"Unregistered v2 billing relation {_V2_TABLE}.")
+
+    # Standalone unique indexes alter admissible rows independently of table DDL.
+    for table, index in connection.execute("""
+        SELECT schema_name || '.' || table_name, index_name FROM duckdb_indexes()
+        WHERE database_name = current_database() AND is_unique
+        ORDER BY schema_name, table_name, index_name
+    """).fetchall():
+        if table.lower() in _MANAGED:
+            raise AnalyticsError(f"Unexpected unique index {index} on managed billing table {table}.")
+    return current
+
+
+def _migrate_transaction(connection: duckdb.DuckDBPyConnection, target: int, records: dict[int, _LedgerRecord]) -> bool:
+    current = _current_version(connection, records)
+    if current == target:
+        return False
+    if current > target:
+        raise AnalyticsError(f"Cannot downgrade billing schema v{current} to v{target}.")
+    if current == 0:
+        _apply_v1(connection, records[_V1_VERSION])
+    if target == _V2_VERSION:
+        connection.execute(_V2_DDL)
+        connection.execute(_INSERT_LEDGER, records[_V2_VERSION])
+        if connection.execute("SELECT EXISTS (SELECT 1 FROM meta.ingestion_run_artifacts)").fetchone()[0]:
+            raise AnalyticsError("New v2 artifact evidence relation must be empty.")
+    if _current_version(connection, records) != target:
+        raise AnalyticsError("Migration did not reach the requested canonical billing schema.")
+    return True
+
+
+def _apply_v1(connection: duckdb.DuckDBPyConnection, record: _LedgerRecord) -> None:
+    connection.execute(_LEDGER_DDL)
     for ddl in _V1_TABLES.values():
         connection.execute(ddl)
-    connection.execute(
-        "INSERT INTO meta.schema_migrations (version, migration_name, migration_sha256) VALUES (?, ?, ?)",
-        [_V1_VERSION, _V1_NAME, checksum],
-    )
-    return True
+    connection.execute(_INSERT_LEDGER, record)

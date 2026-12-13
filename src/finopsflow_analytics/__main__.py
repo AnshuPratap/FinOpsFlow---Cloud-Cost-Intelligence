@@ -25,6 +25,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         required=True,
         help="TOML config selecting the database to migrate",
     )
+    migrate.add_argument(
+        "--target-version", type=int, choices=(1, 2), default=1,
+        help="billing schema target (default: 1; select 2 explicitly for artifact evidence)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -33,8 +37,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             initialize_database(config)
             message = "Analytics schemas ready"
         else:
-            applied = migrate_database(config)
-            message = "Billing schema v1 applied" if applied else "Billing schema v1 already current"
+            applied = migrate_database(config, target_version=args.target_version)
+            status = "applied" if applied else "already current"
+            message = f"Billing schema v{args.target_version} {status}"
     except AnalyticsError as exc:
         operation = "initialization" if args.command == "init" else "migration"
         parser.exit(1, f"Analytics {operation} failed: {exc}\n")

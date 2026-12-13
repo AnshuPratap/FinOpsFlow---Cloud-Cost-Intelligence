@@ -383,7 +383,7 @@ def test_migration_rolls_back_late_ddl_failure(config, monkeypatch):
 
 @pytest.mark.parametrize(("sql", "message"), [
     ("UPDATE meta.schema_migrations SET migration_sha256 = repeat('0', 64)", "checksum mismatch"),
-    ("UPDATE meta.schema_migrations SET version = 2", "Unsupported billing schema migration version 2"),
+    ("UPDATE meta.schema_migrations SET version = 2", "ledger is empty or has a version gap"),
     ("ALTER TABLE stg.billing_charges ADD COLUMN drift VARCHAR", "Incompatible or missing v1 billing table"),
     ("DROP TABLE stg.billing_issues", "Incompatible or missing v1 billing table"),
     ("ALTER TABLE meta.schema_migrations ADD COLUMN drift VARCHAR", "Incompatible migration ledger"),
