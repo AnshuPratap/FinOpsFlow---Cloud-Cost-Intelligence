@@ -1,68 +1,219 @@
 # Unit Economics Input Requirements
 
-Unit Economics consumes billing data prepared by the owning engineering teams. Data Engineering’s converter writes a 44-column Parquet file to `data/processed/focus_data_raw.parquet` by default. The converter reads source columns as strings. Generated Parquet files and `data/processed/` are excluded from Git, so the file must be available locally or through an agreed shared location. Analytics Engineering defines a typed `stg.billing_charges` table, but its current README says billing ingestion is future work. The Parquet output is therefore not yet a populated shared Analytics table. Unit Economics does not own billing-data cleaning or normalization.
+## 1. Overview
 
-## Questions for the Data Engineer and Analytics Engineer
+The Unit Economics module consumes billing data prepared by Data Engineering and Analytics Engineering. It is responsible for calculating unit economics metrics using billing costs, application allocation mappings, and usage telemetry.
 
-The following details still need confirmation before the module can connect to a shared dataset:
+It does not own billing-data ingestion, cleaning, or normalization.
 
-1. How will the Data Engineering Parquet output be loaded into and made accessible through `stg.billing_charges`?
-2. Will Analytics preserve the source-to-staging field mappings and apply the typed staging definitions when it loads the Parquet file?
-3. What timezone evidence applies to `ChargePeriodStart`, and what consistent reporting calendar should Unit Economics use?
-4. Where will the shared dataset live, and what access method and steps should the `unit-economics-ml` branch use?
-5. Which telemetry source will provide the separate application and usage inputs, including App IDs, business-unit mappings, DAU, and API calls?
+The current project has parts of the required infrastructure in place, but the complete data pipeline between Data Engineering, Analytics Engineering, and Unit Economics is not yet connected.
 
-## Fields Unit Economics needs
+## 2. Current Data Pipeline Status
 
-### Billing fields in the Data Engineering source
+### Data Engineering
 
-The Data Engineering source contains these source fields. The Parquet converter preserves them as strings; the Analytics staging names and types below are defined for the future load into `stg.billing_charges`.
+Data Engineering provides a converter that writes the 44-column FOCUS billing dataset to:
 
-| Data Engineering source field | Unit Economics use | Analytics staging field in `stg.billing_charges` |
+`data/processed/focus_data_raw.parquet`
+
+The converter reads source columns as strings and preserves the source fields in Parquet format.
+
+The generated Parquet file and `data/processed/` directory are excluded from Git. Therefore, pushing or sharing the GitHub branch does not make the actual dataset available to other team members.
+
+The Parquet file is not currently available in my local project directory. Its availability through a shared location still needs confirmation.
+
+### Analytics Engineering
+
+The Analytics Engineering branch contains:
+
+- DuckDB database connection and initialization code.
+- Database schema initialization for `meta`, `raw`, `stg`, `int`, and `mart`.
+- Typed billing schema definitions for `stg.billing_charges`.
+- Decimal, manifest, and Parquet validation code.
+- Small fixture-ingestion functionality for development and testing.
+- Integration documentation describing proposed Unit Economics inputs and outputs.
+
+However, the following limitations were identified:
+
+- Database initialization creates schemas but does not populate them with billing records.
+- The fixture ingestion function is limited to small test fixtures (256 rows, 8 MiB total file size, and 16 artifacts).
+- Production ingestion of the full Data Engineering Parquet dataset into `stg.billing_charges` has not been demonstrated.
+- The proposed `mart.unit_economics_billing_input` and `mart.unit_economics_cost_context` interfaces are documented but not implemented.
+- The proposed Analytics API is documentation, not an implemented FastAPI endpoint.
+- The actual populated DuckDB database and its shared access method have not been verified.
+
+**Conclusion:** Analytics Engineering has prepared important database and validation infrastructure, but a working, populated billing-data interface for Unit Economics is not yet confirmed.
+
+## 3. Questions for Data Engineering and Analytics Engineering
+
+The following details need confirmation before Unit Economics can connect to the shared dataset.
+
+1. **Parquet loading:** How will Data Engineering's Parquet output be loaded into the Analytics DuckDB database and made accessible through `stg.billing_charges`?
+
+2. **Field mapping:** Will Analytics preserve the source-to-staging field mappings and apply the defined data types when loading the Parquet file?
+
+3. **Database availability:** Where will the populated DuckDB database be stored, and how will Unit Economics access it?
+
+4. **Reporting timezone:** What timezone evidence applies to `ChargePeriodStart`, and which reporting timezone and calendar should Unit Economics use?
+
+5. **Billing interface:** Will Analytics implement the proposed `mart.unit_economics_billing_input` view, or provide another agreed table or interface?
+
+6. **Telemetry source:** Which team will provide the separate application and usage inputs, including App IDs, business-unit mappings, DAU, and API calls?
+
+7. **Allocation mappings:** Who will provide and maintain the application/resource cost allocation mappings required by Unit Economics?
+
+## 4. Billing Fields Required by Unit Economics
+
+The Data Engineering source contains the following fields. The Parquet converter preserves them as strings. Analytics has defined the corresponding typed staging fields for the planned `stg.billing_charges` table.
+
+| Data Engineering source field | Unit Economics use | Analytics staging field |
 |---|---|---|
-| `EffectiveCost` | Proposed primary cost measure | `effective_cost` — `DECIMAL(24,13)` |
+| `EffectiveCost` | Primary cost measure for Unit Economics | `effective_cost` — `DECIMAL(24,13)` |
 | `BilledCost` | Invoice reconciliation | `billed_cost` — `DECIMAL(24,13)` |
-| `BillingCurrency` | Keep amounts separate by currency | `billing_currency` — `VARCHAR` |
-| `ChargePeriodStart` | Source for the reporting date | `charge_period_start_local` — `TIMESTAMP`; raw and UTC companion fields are also defined |
-| `ServiceName` | Service-level grouping | `service_name` — `VARCHAR` |
-| `ResourceId` | Resource identification and possible allocation mapping | `resource_id` — `VARCHAR` |
+| `BillingCurrency` | Keep cost amounts separate by currency | `billing_currency` — `VARCHAR` |
+| `ChargePeriodStart` | Source for reporting date | `charge_period_start_local` — `TIMESTAMP`; raw and UTC companion fields are also defined |
+| `ServiceName` | Service-level cost grouping | `service_name` — `VARCHAR` |
+| `ResourceId` | Resource identification and allocation mapping | `resource_id` — `VARCHAR` |
 
-`UsageDate` is not a source billing column. Derive it from the approved interpretation of `charge_period_start_local` or `charge_period_start_utc` only after the reporting timezone and calendar are set. The raw source value is retained for traceability.
+### Reporting Date
 
-### Proposed development direction
+`UsageDate` is not a source billing column.
 
-These are the current proposals for development and testing, not finalized dataset or access specifications:
+It must be derived from the approved interpretation of `ChargePeriodStart`, using the agreed reporting timezone and calendar.
 
-- Use Data Engineering’s Parquet output as the billing exchange file.
-- Load it into the typed `stg.billing_charges` table before treating it as an Analytics input; this ingestion step is not implemented yet.
-- Use CSV for initial testing.
-- Use `EffectiveCost` for Unit Economics and `BilledCost` for invoice reconciliation.
-- Aggregate cost amounts separately by `BillingCurrency`.
-- Derive `UsageDate` from `ChargePeriodStart`, subject to confirmation of the source timezone and reporting calendar.
+The raw source value should be retained for traceability. The local or UTC timestamp field must not be selected for reporting until the timezone interpretation is confirmed.
 
-### Separate inputs required
+## 5. Proposed Development Direction
 
-Billing data alone does not provide all inputs needed for Unit Economics. These require separate inputs:
+The following describes the intended integration approach. These are proposals, not completed production interfaces.
 
-- Application IDs (App IDs)
-- Business-unit mappings
-- Daily active users (DAU)
-- API calls
+- Use Data Engineering's Parquet output as the billing-data exchange file.
+- Have Analytics load the Parquet data into the typed `stg.billing_charges` table.
+- Use the populated Analytics database or an agreed interface as the billing input for Unit Economics.
+- Use CSV files for initial development and testing.
+- Use `EffectiveCost` as the primary Unit Economics cost measure.
+- Use `BilledCost` for invoice reconciliation.
+- Aggregate costs separately by `BillingCurrency`.
+- Derive `UsageDate` only after the reporting timezone and calendar are approved.
+- Keep billing ingestion, validation, and normalization under the responsibility of the owning engineering teams.
 
-The telemetry source for these inputs has not yet been confirmed.
+## 6. Separate Inputs Required
 
-## What this module depends on
+Billing data alone cannot calculate cost per active user or cost per API call.
 
-- Analytics Engineering needs to implement and document loading the Parquet file into `stg.billing_charges` and provide an access method for Unit Economics.
-- The generated Parquet file is ignored by Git; sharing a branch does not share the dataset itself.
-- Confirm the reporting timezone and calendar before deriving `UsageDate` from the local or UTC timestamp field.
-- The separate application and usage inputs, and their telemetry source, need to be identified and made available.
-- Unit Economics consumes the billing data it receives. It does not clean or normalize that data. If fields are missing or data needs correction, the issue must be raised with the team that owns the data.
+Unit Economics also requires separate application and usage data.
 
-## Status and next actions
+| Required input | Purpose | Current status |
+|---|---|---|
+| Application IDs | Identify the application associated with usage and allocated costs | Source not confirmed |
+| Business-unit mappings | Associate applications with business units | Source not confirmed |
+| DAU | Calculate cost per active user | Real telemetry source not confirmed |
+| API calls | Calculate cost per API call | Real telemetry source not confirmed |
+| Resource-to-application allocation mappings | Allocate cloud costs to applications | Final mapping source not confirmed |
 
-- **Prepared by Data Engineering:** A converter that writes 44 source columns to Parquet at `data/processed/focus_data_raw.parquet` by default; it reads the columns as strings.
-- **Defined by Analytics Engineering:** Typed source-to-staging mappings and the `stg.billing_charges` table structure.
-- **Not connected yet:** The Parquet-to-DuckDB billing load and shared access for Unit Economics.
-- **Separate input:** The telemetry sample remains illustrative; a real telemetry source and the application mapping are still needed.
-- **Next:** Have Analytics Engineering load the Parquet file into `stg.billing_charges` and share the access details. Then join its billing records to separately provided telemetry and approved application allocation mappings.
+The existing telemetry CSV is illustrative. It does not establish the availability of production telemetry.
+
+## 7. Unit Economics Module Responsibilities
+
+The Unit Economics module will:
+
+- Consume billing records supplied through the agreed Analytics interface.
+- Consume separately provided telemetry and allocation mappings.
+- Calculate cost per active user.
+- Calculate cost per API call.
+- Calculate daily cloud cost change.
+- Keep different billing currencies separate.
+- Handle missing telemetry, zero denominators, unmatched records, and unallocated costs.
+- Provide structured outputs for downstream dashboard integration.
+
+The module will not:
+
+- Ingest the original FOCUS billing dataset.
+- Convert the full billing dataset to Parquet.
+- Clean or normalize raw billing records.
+- Reimplement Analytics' Parquet validation.
+- Create a duplicate billing database.
+- Assume missing telemetry means zero usage.
+
+Data-quality problems in the supplied billing records must be reported to the team responsible for that data.
+
+## 8. Integration Architecture
+
+The intended data flow is:
+
+```text
+Data Engineering
+      |
+      | 44-column FOCUS Parquet output
+      v
+Analytics Engineering
+      |
+      | Parquet validation
+      | Typed DuckDB staging table
+      | stg.billing_charges
+      |
+      | Agreed billing interface
+      v
+Unit Economics & ML
+      |
+      | Billing records
+      | Application allocation mappings
+      | Usage telemetry
+      |
+      | Unit Economics calculations
+      v
+Structured Unit Economics Outputs
+      |
+      v
+Dashboard Development
+```
+
+The Parquet-to-DuckDB loading step, populated billing interface, and production telemetry connection still need to be completed or confirmed.
+
+## 9. Current Status and Next Actions
+
+| Component | Current status |
+|---|---|
+| Data Engineering Parquet converter | Available |
+| 44-column FOCUS source structure | Documented |
+| Generated Parquet file available locally | Not currently available |
+| Analytics DuckDB connection and initialization | Implemented |
+| Typed `stg.billing_charges` schema | Defined |
+| Parquet validation functionality | Implemented |
+| Small fixture ingestion | Implemented with strict limits |
+| Full production Parquet-to-DuckDB ingestion | Not demonstrated |
+| Populated shared `stg.billing_charges` table | Not verified |
+| Unit Economics billing mart view | Proposed, not implemented |
+| Analytics FastAPI endpoint | Proposed, not implemented |
+| Real telemetry source | Not confirmed |
+| Application allocation mappings | Not confirmed |
+| Unit Economics calculation module | Developed; integration pending |
+| Dashboard integration | Pending actual Unit Economics outputs |
+
+### Immediate Next Actions
+
+**Analytics Engineering:**
+1. Confirm the location and availability of the actual billing dataset.
+2. Implement the production loading process from Parquet into `stg.billing_charges`.
+3. Confirm the final staging schema and source-to-staging mappings.
+4. Provide the database access method and instructions for Unit Economics.
+5. Confirm whether the proposed `mart.unit_economics_billing_input` view will be implemented.
+6. Confirm the reporting timezone and calendar.
+
+**Data Engineering:**
+1. Confirm where the generated Parquet file can be accessed.
+2. Confirm the final output location and how the file will be shared with Analytics.
+
+**Unit Economics & ML — Telemetry and Allocation Ownership:**
+1. Identify the source of real application and usage telemetry.
+2. Provide App IDs, business-unit mappings, DAU, and API calls.
+3. Provide the resource-to-application allocation mappings.
+
+**Unit Economics & ML:**
+1. Keep the existing calculation module independent of billing ingestion.
+2. Develop an Analytics connector once the actual database access method and final schema are confirmed.
+3. Convert the retrieved billing records into the input format expected by the existing calculation function.
+4. Test the integration using actual billing records and telemetry.
+5. Provide structured outputs for Dashboard Development.
+
+**Final integration condition:** Unit Economics can connect to Analytics only after the actual billing records are accessible through an agreed interface. A schema definition or validation script alone is not sufficient.
