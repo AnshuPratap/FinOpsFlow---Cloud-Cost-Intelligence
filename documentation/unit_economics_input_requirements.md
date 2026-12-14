@@ -2,11 +2,7 @@
 
 ## 1. Overview
 
-The Unit Economics module consumes billing data prepared by Data Engineering and Analytics Engineering. It is responsible for calculating unit economics metrics using billing costs, application allocation mappings, and usage telemetry.
-
-It does not own billing-data ingestion, cleaning, or normalization.
-
-The current project has parts of the required infrastructure in place, but the complete data pipeline between Data Engineering, Analytics Engineering, and Unit Economics is not yet connected.
+The synthetic billing integration has now been completed and tested using the DuckDB interface provided by Analytics Engineering. However, integration with the actual production billing dataset and real telemetry sources remains pending.
 
 ## 2. Current Data Pipeline Status
 
@@ -33,16 +29,26 @@ The Analytics Engineering branch contains:
 - Small fixture-ingestion functionality for development and testing.
 - Integration documentation describing proposed Unit Economics inputs and outputs.
 
-However, the following limitations were identified:
+The following synthetic integration package has now been provided:
 
-- Database initialization creates schemas but does not populate them with billing records.
-- The fixture ingestion function is limited to small test fixtures (256 rows, 8 MiB total file size, and 16 artifacts).
-- Production ingestion of the full Data Engineering Parquet dataset into `stg.billing_charges` has not been demonstrated.
-- The proposed `mart.unit_economics_billing_input` and `mart.unit_economics_cost_context` interfaces are documented but not implemented.
-- The proposed Analytics API is documentation, not an implemented FastAPI endpoint.
-- The actual populated DuckDB database and its shared access method have not been verified.
+- Populated DuckDB database containing `mart.unit_economics_billing_input`.
+- Documented 25-column billing interface schema.
+- 14 synthetic billing records, of which 9 are eligible.
+- Database connection instructions and Python examples.
+- Sample SQL queries and synthetic allocation and telemetry inputs.
+- Expected calculation results and validation evidence.
 
-**Conclusion:** Analytics Engineering has prepared important database and validation infrastructure, but a working, populated billing-data interface for Unit Economics is not yet confirmed.
+The Unit Economics module has been tested directly against this synthetic interface.
+
+**Remaining limitations:**
+
+- The supplied billing records are synthetic, not production data.
+- Production Parquet-to-DuckDB ingestion has not been demonstrated.
+- Actual production billing-data access has not been confirmed.
+- Production eligibility rules and billing-record uniqueness need confirmation.
+- The production database access and refresh methods remain pending.
+
+**Conclusion:** A working synthetic billing interface is available and tested. Production billing integration remains pending.
 
 ## 3. Questions for Data Engineering and Analytics Engineering
 
@@ -52,15 +58,9 @@ The following details need confirmation before Unit Economics can connect to the
 
 2. **Field mapping:** Will Analytics preserve the source-to-staging field mappings and apply the defined data types when loading the Parquet file?
 
-3. **Database availability:** Where will the populated DuckDB database be stored, and how will Unit Economics access it?
+3. **Billing interface:** Will Analytics implement the proposed `mart.unit_economics_billing_input` view, or provide another agreed table or interface?
 
-4. **Reporting timezone:** What timezone evidence applies to `ChargePeriodStart`, and which reporting timezone and calendar should Unit Economics use?
-
-5. **Billing interface:** Will Analytics implement the proposed `mart.unit_economics_billing_input` view, or provide another agreed table or interface?
-
-6. **Telemetry source:** Which team will provide the separate application and usage inputs, including App IDs, business-unit mappings, DAU, and API calls?
-
-7. **Allocation mappings:** Who will provide and maintain the application/resource cost allocation mappings required by Unit Economics?
+4. **Allocation mappings:** Who will provide and maintain the application/resource cost allocation mappings required by Unit Economics?
 
 ## 4. Billing Fields Required by Unit Economics
 
@@ -74,6 +74,10 @@ The Data Engineering source contains the following fields. The Parquet converter
 | `ChargePeriodStart` | Source for reporting date | `charge_period_start_local` — `TIMESTAMP`; raw and UTC companion fields are also defined |
 | `ServiceName` | Service-level cost grouping | `service_name` — `VARCHAR` |
 | `ResourceId` | Resource identification and allocation mapping | `resource_id` — `VARCHAR` |
+| `ProviderName` | Provider-aware resource identification | `ProviderName` — `VARCHAR` |
+| `BillingAccountId` | 	Provider-scoped billing account identification | `BillingAccountId` — `VARCHAR` |
+
+The synthetic Analytics interface contains 25 columns. Its actual column names and physical types should be taken from the supplied interface schema rather than assumed to match the original FOCUS source fields.
 
 ### Reporting Date
 
@@ -105,13 +109,11 @@ Unit Economics also requires separate application and usage data.
 
 | Required input | Purpose | Current status |
 |---|---|---|
-| Application IDs | Identify the application associated with usage and allocated costs | Source not confirmed |
-| Business-unit mappings | Associate applications with business units | Source not confirmed |
-| DAU | Calculate cost per active user | Real telemetry source not confirmed |
-| API calls | Calculate cost per API call | Real telemetry source not confirmed |
-| Resource-to-application allocation mappings | Allocate cloud costs to applications | Final mapping source not confirmed |
-
-The existing telemetry CSV is illustrative. It does not establish the availability of production telemetry.
+| Application IDs | Identify the application associated with usage and allocated costs |	Synthetic inputs available; production source pending |
+| Business-unit mappings | Associate applications with business units | Final source and mapping pending |
+| DAU | Calculate cost per active user | Synthetic telemetry tested; real source pending |
+| API calls | Calculate cost per API call | Synthetic telemetry tested; real source pending |
+| Resource-to-application allocation mappings | Allocate cloud costs to applications | Synthetic mappings tested; approved production mappings pending |
 
 ## 7. Unit Economics Module Responsibilities
 
@@ -136,6 +138,8 @@ The module will not:
 - Assume missing telemetry means zero usage.
 
 Data-quality problems in the supplied billing records must be reported to the team responsible for that data.
+
+Duplicate telemetry records are rejected by the current implementation. Duplicate billing records are not currently rejected or deduplicated. The billing interface's uniqueness guarantee or duplicate-handling policy needs confirmation from Analytics Engineering.
 
 ## 8. Integration Architecture
 
@@ -168,50 +172,57 @@ Structured Unit Economics Outputs
 Dashboard Development
 ```
 
-The Parquet-to-DuckDB loading step, populated billing interface, and production telemetry connection still need to be completed or confirmed.
+The synthetic DuckDB billing interface and Unit Economics calculations have been tested together. Production billing access, real telemetry integration, and approved allocation mappings remain pending.
 
 ## 9. Current Status and Next Actions
 
-| Component | Current status |
+| Component | Current Status |
 |---|---|
 | Data Engineering Parquet converter | Available |
-| 44-column FOCUS source structure | Documented |
-| Generated Parquet file available locally | Not currently available |
-| Analytics DuckDB connection and initialization | Implemented |
-| Typed `stg.billing_charges` schema | Defined |
-| Parquet validation functionality | Implemented |
-| Small fixture ingestion | Implemented with strict limits |
-| Full production Parquet-to-DuckDB ingestion | Not demonstrated |
-| Populated shared `stg.billing_charges` table | Not verified |
-| Unit Economics billing mart view | Proposed, not implemented |
-| Analytics FastAPI endpoint | Proposed, not implemented |
-| Real telemetry source | Not confirmed |
-| Application allocation mappings | Not confirmed |
-| Unit Economics calculation module | Developed; integration pending |
-| Dashboard integration | Pending actual Unit Economics outputs |
+| FOCUS source schema (44 columns) | Documented |
+| Production Parquet file shared with Unit Economics | Not confirmed |
+| Analytics Engineering DuckDB connection | Implemented |
+| Typed billing schema | Defined |
+| Parquet validation | Implemented |
+| Small fixture ingestion | Implemented |
+| Synthetic DuckDB billing database | Provided and verified |
+| Synthetic billing interface (`mart.unit_economics_billing_input`) | Available (25 columns) |
+| Synthetic billing records | 14 records (9 eligible) |
+| Production Parquet-to-DuckDB ingestion | Not demonstrated |
+| Production billing integration | Pending |
+| Unit Economics calculation module | Implemented and pushed to GitHub |
+| Synthetic integration testing | Completed |
+| Real telemetry source (DAU and API calls) | Pending |
+| Production application IDs and business-unit mappings | Pending |
+| Approved resource-to-application allocation mappings | Pending |
+| Dashboard integration | Pending |
+
+**Current Position:** The Unit Economics calculation module has been implemented, pushed to GitHub, and tested successfully against Analytics Engineering's synthetic DuckDB billing interface. Production integration is still pending because access to actual billing data, real telemetry, and approved allocation mappings has not yet been confirmed.
 
 ### Immediate Next Actions
 
 **Analytics Engineering:**
-1. Confirm the location and availability of the actual billing dataset.
-2. Implement the production loading process from Parquet into `stg.billing_charges`.
-3. Confirm the final staging schema and source-to-staging mappings.
-4. Provide the database access method and instructions for Unit Economics.
-5. Confirm whether the proposed `mart.unit_economics_billing_input` view will be implemented.
-6. Confirm the reporting timezone and calendar.
+1. Provide access to the actual production billing dataset.
+2. Confirm the production billing interface and whether it follows the synthetic 25-column schema.
+3. Confirm production billing eligibility rules and record uniqueness.
+4. Confirm database access and refresh methods.
 
 **Data Engineering:**
-1. Confirm where the generated Parquet file can be accessed.
-2. Confirm the final output location and how the file will be shared with Analytics.
+1. Confirm the location of the generated production Parquet file.
+2. Confirm how the file will be shared with Analytics Engineering.
 
-**Unit Economics & ML — Telemetry and Allocation Ownership:**
+**Unit Economics & ML — Telemetry and Allocation:**
 1. Identify the source of real application and usage telemetry.
-2. Provide App IDs, business-unit mappings, DAU, and API calls.
-3. Provide the resource-to-application allocation mappings.
+2. Confirm App IDs and business-unit mappings.
+3. Obtain real DAU and API-call data.
+4. Obtain approved resource-to-application allocation mappings.
 
-**Unit Economics & ML:**
-1. Keep the existing calculation module independent of billing ingestion.
-2. Develop an Analytics connector once the actual database access method and final schema are confirmed.
+**Unit Economics & ML — Implementation:**
+1. Develop the production Analytics connector after the actual access method and schema are confirmed.
+2. Test against actual billing records and approved telemetry/allocation inputs.
+3. Prepare standardized outputs for Dashboard Development.
+
+**Immediate Blocker:** Waiting for Analytics Engineering to provide access to the actual billing dataset and confirm the final production billing interface.
 3. Convert the retrieved billing records into the input format expected by the existing calculation function.
 4. Test the integration using actual billing records and telemetry.
 5. Provide structured outputs for Dashboard Development.
