@@ -1,15 +1,15 @@
 # Artifact metadata v2
 
-**M01–M03 approved. Phase 7E implemented the schema-only migration for disposable verification on DuckDB 2.0.1.** The v2 writer, replay, and live rollout remain separate work.
+**M01–M03 approved. Phase 7E implemented the schema-only migration on DuckDB 2.0.1.** The explicit v2 fixture writer and exact replay have passed disposable synthetic acceptance.
 
 | Field | Type | Null / default | Rule, purpose and example |
 |---|---|---|---|
-| run_id | UUID | NOT NULL via PK; none | One evidence row per run. A future writer must verify successful status before publishing evidence. Example 00000000-0000-4000-8000-000000000001. |
+| run_id | UUID | NOT NULL via PK; none | One evidence row per run. The v2 fixture writer verifies successful status before publishing evidence. Example 00000000-0000-4000-8000-000000000001. |
 | source_file_id | UUID | NOT NULL; none | Same source as parent run; composite FK to meta.ingestion_runs(source_file_id, run_id), which is already unique and references meta.source_files. Example 00000000-0000-4000-8000-000000000002. |
 | artifact_sha256 | VARCHAR | NOT NULL; none | Lowercase hex, exactly 64 characters of verified finalized normalized Parquet SHA-256; example 64 lowercase a characters. Not original-file SHA-256, not globally unique. |
 | artifact_size_bytes | BIGINT | NOT NULL; none | Positive verified exact byte count; example 4096. Maps from manifest size_bytes, not raw decompressed or compressed bytes. |
 | artifact_locator | VARCHAR | NOT NULL; none | Exact manifest path, e.g. normalized/test-01.parquet, portable relative locator anchored by a verified root. SQL defends against basic malformed shape; existing validator still applies Windows reserved names, traversal/alias/link protection and path-specific rules. Store no absolute path. The v1 parser also uses a 512-character limit. SQL is a weaker shape check and does not replace manifest validation. |
-| manifest_version | INTEGER | NOT NULL; none | Positive, registered wire version, e.g. 1. The proposed writer must enforce registered values. Current fixture manifests recognize only integer version 1. |
+| manifest_version | INTEGER | NOT NULL; none | Positive, registered wire version, e.g. 1. The v2 fixture writer accepts only integer manifest version 1. |
 | normalized_contract_version | VARCHAR | NOT NULL; none | Canonical agreed normalization contract identifier, e.g. focus-1.0-finops-v1. Sourced from reviewed producer/invocation provenance; do not add an unrecognized field to strict v1 manifest entries. Unknown/incompatible identifiers fail closed. |
 
 ```sql
@@ -49,4 +49,8 @@ For a failure before commit, the migrator rolls back. If commit or rollback cann
 
 The key and shape checks admit equal digests across distinct valid runs. The foreign key validates the exact source/run pair, including pairs in pending or failed status. Positive version numbers and syntactically valid identifiers can still be unapproved. SQL accepts `normalized/example.csv` and `normalized/CON.parquet`. Filesystem containment, aliases and links, Windows reserved names, trusted version provenance, verified artifact bytes and parent success remain application responsibilities.
 
-A future v2-aware writer must publish evidence atomically with verified successful ingestion. Exact replay requires a unique, verified prior success and equality of all required artifact attributes and incoming bytes. A locator alone provides no replay evidence for legacy rows. These writer, provenance and replay checks remain deferred.
+Use `ingest_fixture_v2` explicitly with a disposable database on the canonical v2 ledger. The default migration target and existing `ingest_fixture` path remain compatible with v1. The v2 writer publishes evidence atomically with verified successful ingestion.
+
+Exact replay re-verifies the incoming bytes and requires one matching successful association with the same original identity, artifact digest, size, locator, manifest and contract versions, charges, and issues. A match returns the existing source and run UUIDs without publication writes. Missing, ambiguous, or conflicting evidence rejects the batch.
+
+The runtime trust catalog contains zero approved vectors. Positive paths were accepted with test-only synthetic provenance. Windows junction and hard-link protection remain unverified because fixture creation was denied. Native producer intake and production migration remain blocked.

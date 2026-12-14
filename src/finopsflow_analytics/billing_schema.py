@@ -182,6 +182,25 @@ def _v2_checksum() -> str:
     return sha256(_V2_DDL.replace("\r\n", "\n").replace("\r", "\n").strip().encode("utf-8")).hexdigest()
 
 
+def _canonical_records() -> dict[int, _LedgerRecord]:
+    v2_checksum = _v2_checksum()
+    if v2_checksum != _APPROVED_V2_CHECKSUM:
+        raise AnalyticsError("Embedded billing schema v2 SQL checksum mismatch.")
+    return {
+        _V1_VERSION: (_V1_VERSION, _V1_NAME, _v1_checksum()),
+        _V2_VERSION: (_V2_VERSION, _V2_NAME, v2_checksum),
+    }
+
+
+def _require_canonical_v2(connection: duckdb.DuckDBPyConnection) -> None:
+    """Check the caller's current snapshot without migrating the target."""
+    records = _canonical_records()
+    if records[_V1_VERSION][2] != "9dd499d37821fbc2380a8e3afebf8624be9564e8c12010d78ae6d3c77cdaefdc":
+        raise AnalyticsError("Embedded billing schema v1 checksum mismatch.")
+    if _current_version(connection, records) != _V2_VERSION:
+        raise AnalyticsError("The fixture writer requires the canonical billing v1+v2 catalog.")
+
+
 def _catalog_tables(connection: duckdb.DuckDBPyConnection) -> dict[str, tuple[str, str | None]]:
     rows = connection.execute("""
         SELECT schema_name, table_name, 'table', sql
@@ -224,13 +243,7 @@ def migrate_database(config: DatabaseConfig, *, target_version: int = 1) -> bool
     """Apply up to the explicit target on an initialized database; v1 is the default."""
     if type(target_version) is not int or target_version not in (_V1_VERSION, _V2_VERSION):
         raise AnalyticsError(f"Unsupported billing schema target version {target_version!r}.")
-    v2_checksum = _v2_checksum()
-    if v2_checksum != _APPROVED_V2_CHECKSUM:
-        raise AnalyticsError("Embedded billing schema v2 SQL checksum mismatch.")
-    records = {
-        _V1_VERSION: (_V1_VERSION, _V1_NAME, _v1_checksum()),
-        _V2_VERSION: (_V2_VERSION, _V2_NAME, v2_checksum),
-    }
+    records = _canonical_records()
     try:
         with connect_database(config) as connection:
             connection.execute("BEGIN TRANSACTION")
