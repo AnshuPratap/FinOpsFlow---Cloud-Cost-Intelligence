@@ -188,7 +188,7 @@ class UnitEconomicsTests(unittest.TestCase):
         self.assertEqual(row["daily_cloud_cost_change_status"], "previous_day_cost_zero")
 
     def test_floating_point_costs_are_rejected(self):
-        with self.assertRaisesRegex(UnitEconomicsInputError, "floating point"):
+        with self.assertRaisesRegex(UnitEconomicsInputError, "float is not accepted"):
             calculate_unit_economics(
                 [billing("2026-12-05", "100") | {"effective_cost": 100.1}],
                 [{"provider_name": "AWS", "billing_account_id": "A1",
