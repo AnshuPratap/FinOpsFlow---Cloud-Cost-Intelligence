@@ -197,6 +197,29 @@ The synthetic DuckDB billing interface and Unit Economics calculations have been
 | Approved resource-to-application allocation mappings | Pending |
 | Dashboard integration | Pending |
 
+### Testing and Validation Results
+
+The Unit Economics module and DuckDB billing adapter have passed the following automated tests.
+
+| Test Category | Tests Passed | Coverage |
+|---|---:|---|
+| Unit Economics calculations | 14 | Cost metrics, allocation, telemetry, currencies, and effective-date allocation |
+| DuckDB billing adapter | 6 | Billing record loading, eligibility, lineage, data types, and end-to-end integration |
+| **Total** | **20** | **All tests passed** |
+
+**Additional validation:**
+- Effective-date allocation boundaries are inclusive.
+- Allocation date gaps correctly produce unallocated costs.
+- Overlapping allocation periods are rejected.
+- Duplicate telemetry records are rejected.
+- Decimal precision and native date values are preserved.
+- Synthetic billing interface compatibility was accepted by Analytics Engineering.
+
+**Test execution:**
+`py -3.13 -m unittest discover -s tests -v`
+
+**Result:** 20 tests passed successfully. No test failures.
+
 **Current Position:** The Unit Economics calculation module has been implemented, pushed to GitHub, and tested successfully against Analytics Engineering's synthetic DuckDB billing interface. Production integration is still pending because access to actual billing data, real telemetry, and approved allocation mappings has not yet been confirmed.
 
 ### Immediate Next Actions
