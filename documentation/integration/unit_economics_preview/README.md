@@ -33,3 +33,33 @@ python -m finopsflow_analytics.ue_synthetic_fixture ./scratch
 ```
 
 The final file path is printed. Logical charges and totals are reproducible. Generated UUIDs and ledger timestamps can differ. Use the ZIP's enclosed checksums for the shipped files.
+
+## Billing adapter compatibility acceptance
+
+On 16 December 2026, the Unit Economics billing adapter published at commit `bf3fd11264952730b6c795a137a250ac96ab6ead` passed a targeted compatibility check against the original disposable Analytics synthetic DuckDB snapshot using DuckDB 2.0.1.
+
+The adapter source was verified against Git blob `dc21c450297497f1b8366706449a1260301bcb32` before execution.
+
+| Acceptance check | Result |
+|---|---|
+| Eligible records | 9 |
+| Rejected records | 5 |
+| UUID source and run lineage | PASS |
+| Logical record ordinals and native dates | PASS |
+| DECIMAL monetary values with 13 fractional places | PASS |
+| Signed credits | PASS |
+| NULL versus observed zero | PASS |
+| Eligibility statuses and rejection reasons | PASS |
+
+Eligible-record financial reconciliation:
+
+| Currency | Records | EffectiveCost | BilledCost |
+|---|---:|---:|---:|
+| USD | 5 | 210.0000000000000 | 225.0000000000000 |
+| EUR | 4 | 80.0000000000000 | 83.0000000000000 |
+
+The snapshot was opened read-only. Its SHA-256 checksum remained unchanged, no WAL file was created, and the Analytics repository remained clean after testing.
+
+This acceptance covers the synthetic billing adapter only. It does not establish acceptance of the updated calculator's date-effective allocation boundaries, production-scale reads, production eligibility policies, or native producer integration.
+
+The original hash-pinned calculation example remains unchanged. Production integration and live migration remain blocked pending the required producer handoff and production acceptance.
