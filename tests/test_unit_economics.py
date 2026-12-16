@@ -196,7 +196,115 @@ class UnitEconomicsTests(unittest.TestCase):
                   "allocation_weight": "1"}],
                 [telemetry("2026-12-05", "APP_A")],
             )
+    def test_allocation_changes_between_effective_dates(self):
+            rows = [
+            {
+                "provider_name": "AWS", "billing_account_id": "A1",
+                "resource_id": "R1", "application_id": "APP_A",
+                "allocation_weight": "1",
+                "effective_from": "2026-12-01",
+                "effective_to": "2026-12-05",
+            },
+            {
+                "provider_name": "AWS", "billing_account_id": "A1",
+                "resource_id": "R1", "application_id": "APP_B",
+                "allocation_weight": "1",
+                "effective_from": "2026-12-06",
+                "effective_to": "2026-12-10",
+            },
+        ]
+            result = calculate_unit_economics(
+            [
+                billing("2026-12-05", "100"),
+                billing("2026-12-06", "200"),
+            ],
+            rows,
+            [
+                telemetry("2026-12-05", "APP_A"),
+                telemetry("2026-12-06", "APP_B"),
+            ],
+        )
+            self.assertEqual(
+                [(r["application_id"], r["allocated_cost"]) for r in result["metrics"]],
+                [("APP_A", Decimal("100")), ("APP_B", Decimal("200"))],
+        )
 
+    def test_effective_date_boundaries_are_inclusive(self):
+        rows = [{
+            "provider_name": "AWS", "billing_account_id": "A1",
+            "resource_id": "R1", "application_id": "APP_A",
+            "allocation_weight": "1",
+            "effective_from": "2026-12-05",
+            "effective_to": "2026-12-06",
+        }]
+        result = calculate_unit_economics(
+            [
+                billing("2026-12-05", "100"),
+                billing("2026-12-06", "200"),
+            ],
+            rows,
+            [
+                telemetry("2026-12-05", "APP_A"),
+                telemetry("2026-12-06", "APP_A"),
+            ],
+        )
+        self.assertEqual(len(result["metrics"]), 2)
+        self.assertEqual(result["unallocated_costs"], [])
+
+    def test_date_gap_keeps_cost_unallocated(self):
+        rows = [
+            {
+                "provider_name": "AWS", "billing_account_id": "A1",
+                "resource_id": "R1", "application_id": "APP_A",
+                "allocation_weight": "1",
+                "effective_from": "2026-12-01",
+                "effective_to": "2026-12-04",
+            },
+            {
+                "provider_name": "AWS", "billing_account_id": "A1",
+                "resource_id": "R1", "application_id": "APP_B",
+                "allocation_weight": "1",
+                "effective_from": "2026-12-06",
+                "effective_to": "2026-12-10",
+            },
+        ]
+        result = calculate_unit_economics(
+            [billing("2026-12-05", "150")],
+            rows,
+            [],
+        )
+        self.assertEqual(result["metrics"], [])
+        self.assertEqual(len(result["unallocated_costs"]), 1)
+        self.assertEqual(
+            result["unallocated_costs"][0]["reason"],
+            "missing_allocation",
+        )
+
+    def test_overlapping_allocation_periods_are_rejected(self):
+        rows = [
+            {
+                "provider_name": "AWS", "billing_account_id": "A1",
+                "resource_id": "R1", "application_id": "APP_A",
+                "allocation_weight": "1",
+                "effective_from": "2026-12-01",
+                "effective_to": "2026-12-06",
+            },
+            {
+                "provider_name": "AWS", "billing_account_id": "A1",
+                "resource_id": "R1", "application_id": "APP_B",
+                "allocation_weight": "1",
+                "effective_from": "2026-12-06",
+                "effective_to": "2026-12-10",
+            },
+        ]
+        with self.assertRaisesRegex(
+            UnitEconomicsInputError, "Overlapping allocation effective dates"
+        ):
+            calculate_unit_economics(
+                [billing("2026-12-06", "100")],
+                rows,
+                [],
+            )
 
 if __name__ == "__main__":
     unittest.main()
