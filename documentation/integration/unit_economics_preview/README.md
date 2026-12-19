@@ -63,3 +63,64 @@ The snapshot was opened read-only. Its SHA-256 checksum remained unchanged, no W
 This acceptance covers the synthetic billing adapter only. It does not establish acceptance of the updated calculator's date-effective allocation boundaries, production-scale reads, production eligibility policies, or native producer integration.
 
 The original hash-pinned calculation example remains unchanged. Production integration and live migration remain blocked pending the required producer handoff and production acceptance.
+
+
+## Downstream synthetic validation evidence
+
+On 19 December 2026, the Unit Economics team published
+additional validation evidence for the Analytics synthetic
+billing snapshot.
+
+Reviewed downstream commit:
+[c5b61d0](https://github.com/AnshuPratap/FinOpsFlow---Cloud-Cost-Intelligence/commit/c5b61d018037a58ac92a0303d36f7f38ee089d8e).
+
+- [Validation report](https://github.com/AnshuPratap/FinOpsFlow---Cloud-Cost-Intelligence/blob/c5b61d018037a58ac92a0303d36f7f38ee089d8e/reports/synthetic_billing_validation.md)
+- [Validation script](https://github.com/AnshuPratap/FinOpsFlow---Cloud-Cost-Intelligence/blob/c5b61d018037a58ac92a0303d36f7f38ee089d8e/scripts/validate_synthetic_billing.py)
+
+### Cross-team reconciliation
+
+| Validation | Analytics baseline | Downstream report |
+|---|---:|---:|
+| Total billing records | 14 | 14 |
+| Eligible records | 9 | 9 |
+| Rejected records | 5 | 5 |
+| USD eligible EffectiveCost | 210 | 210 |
+| USD eligible BilledCost | 225 | 225 |
+| EUR eligible EffectiveCost | 80 | 80 |
+| EUR eligible BilledCost | 83 | 83 |
+
+The downstream report records 17 passed checks and zero
+failures. Its before-and-after database SHA-256 matches
+the original Analytics synthetic snapshot:
+
+`2f82e2a3298807cec0a5e761cd9040f6b548973fbcf1c8ebb7066183b091c0e9`
+
+The published results agree with the previously accepted
+Analytics fixture evidence. The downstream checks were
+reviewed but were not independently rerun by Analytics.
+
+### Validation limitations
+
+Before promoting the downstream validator beyond its
+synthetic fixture scope, address the following:
+
+- Require an explicit, portable database input path.
+- Verify the expected fixture checksum before opening it.
+- Validate exact monetary precision and scale, rather
+  than only the DECIMAL type prefix.
+- Check the complete documented interface schema,
+  including lineage types and required columns.
+- Configure bounded DuckDB resource usage and review
+  production-scale query behavior.
+
+These are proposed validator improvements, not changes
+to the existing Analytics interface contract.
+
+### Acceptance decision
+
+The downstream report provides additional cross-team
+confirmation of synthetic billing compatibility.
+
+Native producer validation, production eligibility and
+allocation policies, production-scale acceptance and
+live database migration remain outside this acceptance.
