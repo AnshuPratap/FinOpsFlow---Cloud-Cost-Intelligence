@@ -124,3 +124,24 @@ confirmation of synthetic billing compatibility.
 Native producer validation, production eligibility and
 allocation policies, production-scale acceptance and
 live database migration remain outside this acceptance.
+
+### Reproduce daily eligible cost by currency
+
+Run the final SELECT in [query_examples.sql](query_examples.sql) against a
+disposable copy of the Analytics synthetic snapshot opened read-only.
+It groups eligible charges by usage date, provider, billing account,
+service and billing currency. EffectiveCost is the usage cost measure and
+BilledCost is retained for reconciliation.
+
+| Usage date | Provider | Billing account | Service | Currency | Charges | EffectiveCost | BilledCost |
+|---|---|---|---|---|---:|---:|---:|
+| 2026-12-01 | Example Cloud EU | demo-eu | Object Storage | EUR | 2 | 35 | 37 |
+| 2026-12-01 | Example Cloud US | demo-us | Compute | USD | 3 | 80 | 90 |
+| 2026-12-02 | Example Cloud EU | demo-eu | Object Storage | EUR | 2 | 45 | 46 |
+| 2026-12-02 | Example Cloud US | demo-us | Compute | USD | 2 | 130 | 135 |
+
+The four groups account for all nine eligible charges. Reconcile the sums
+within each currency against the eligible totals above. The all-record
+reconciliation example has a different scope because it also includes
+ineligible charges. The expected rows apply to the synthetic fixture.
+[Downstream daily aggregation evidence](https://github.com/AnshuPratap/FinOpsFlow---Cloud-Cost-Intelligence/commit/dcedf2003d4dfbc9678907e094d614132b53b912)

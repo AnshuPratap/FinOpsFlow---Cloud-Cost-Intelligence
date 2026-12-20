@@ -16,3 +16,13 @@ SELECT eligibility_status, eligibility_reason, count(*) AS charges
 FROM mart.unit_economics_billing_input
 GROUP BY eligibility_status, eligibility_reason
 ORDER BY eligibility_status, eligibility_reason;
+
+-- Daily eligible cost at the usage-date, provider, account, service and currency grain.
+SELECT usage_date, provider_name, billing_account_id, service_name, billing_currency,
+       count(*) AS charge_count,
+       sum(effective_cost) AS total_effective,
+       sum(billed_cost) AS total_billed
+FROM mart.unit_economics_billing_input
+WHERE eligibility_status = 'ready'
+GROUP BY usage_date, provider_name, billing_account_id, service_name, billing_currency
+ORDER BY usage_date, provider_name, billing_account_id, service_name, billing_currency;
