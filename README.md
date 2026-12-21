@@ -2,7 +2,7 @@
 
 **FinOpsFlow is a planned cloud cost intelligence and unit economics project.** It aims to bring cloud billing data and application usage data together so teams can understand cloud spend, allocate costs, calculate usage-based metrics, and investigate unusual cost changes.
 
-> **Project status:** Data Engineering has a converter for the 44-column billing input, and Analytics Engineering has defined the DuckDB billing schema. Loading the Parquet output into that schema and making it available to Unit Economics is still pending. This README describes the planned scope; it does not claim a live billing or telemetry integration, completed unit-economics calculations, or a dashboard.
+> **Project status:** Data Engineering has developed a converter for the 44-column billing input, and Analytics Engineering has defined the DuckDB billing schema. The Unit Economics module, billing adapter, and synthetic billing integration tests have been developed. Synthetic billing validation and daily cost aggregation validation have also been completed successfully. Integration with the standardized FOCUS Parquet dataset is still pending because the Parquet output and its final manifest have not yet been handed off. No live billing or telemetry integration or completed dashboard is claimed.
 
 ## Problem
 
@@ -71,9 +71,7 @@ The Unit Economics & ML work proposes these daily metrics:
 - **Cost per API Call** = Allocated Cloud Cost / Total API Calls
 - **Daily Cloud Cost Change (%)** = ((Today's Cost - Previous Day's Cost) / Previous Day's Cost) × 100
 
-`EffectiveCost` is the proposed cost measure for Unit Economics. `BilledCost` is intended for invoice reconciliation. The team has not formally approved these choices or the reporting rules yet.
-
-Calculations should use allocated cost for the same application, reporting date, and billing currency. DAU and API-call counts come from separate telemetry inputs. Keep currencies separate unless the team approves a conversion method. The reporting timezone, allocation method, telemetry sources, and currency policy still need agreement.
+`EffectiveCost` is currently used as the primary cost measure in the Unit Economics prototype, while `BilledCost` is retained for invoice reconciliation. The Python calculation module supports cost per active user, cost per API call, and daily cloud cost change calculations. These calculations have been tested using synthetic billing and telemetry inputs. Final metric and reporting policies still require team approval.
 
 See [`documentation/unit_economics_metrics.md`](documentation/unit_economics_metrics.md) for formulas and calculation rules.
 
@@ -109,6 +107,6 @@ The project is planned over four weeks. The detailed outcomes below are a propos
 
 Availability of live AWS, Azure, and telemetry data has not been confirmed. Development may use approved representative or synthetic data, labeled accordingly. FOCUS 1.0 coverage, allocation rules, metric formulas, anomaly methods, and technology selections require team agreement.
 
-Planned validation includes checking source fields and types, documenting unmapped fields, comparing normalized totals with source totals for a sample, verifying Parquet output, testing metric edge cases, and tracing dashboard values back to analytical outputs. Results should be documented only after the checks are actually performed.
+Validation completed so far includes synthetic billing adapter compatibility, eligibility checks, monetary precision and date-type checks, and daily cost aggregation reconciliation. The synthetic aggregation validation covered 9 eligible records across 4 groups, with EffectiveCost and BilledCost totals reconciled separately by currency. These results demonstrate compatibility with the available synthetic dataset only. Validation of the actual standardized Parquet output, production data mappings, and production-scale behaviour remains pending.
 
 An anomaly result is an investigation signal; it does not by itself prove a billing error or identify its cause.
