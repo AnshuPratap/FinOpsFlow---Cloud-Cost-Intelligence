@@ -3,6 +3,7 @@
 from contextlib import closing
 from datetime import date
 from decimal import Decimal
+from hashlib import sha256
 from pathlib import Path
 import shutil
 import subprocess
@@ -96,6 +97,43 @@ def test_independent_exact_financial_totals(snapshot):
         (2, "USD", D("-20"), D("-20")), (3, "USD", D("0"), D("0")),
         (6, "USD", None, D("7")), (7, None, D("0"), D("0")), (14, None, None, None),
     ]
+
+
+def test_published_sql_examples_reconcile_the_synthetic_snapshot(snapshot, tmp_path):
+    examples = (Path(__file__).resolve().parents[1] / "documentation" / "integration"
+                / "unit_economics_preview" / "query_examples.sql")
+    before = sha256(snapshot.read_bytes()).digest()
+    with closing(duckdb.connect(str(snapshot), read_only=True, config={
+        "threads": 1,
+        "memory_limit": "256MB",
+        "max_temp_directory_size": "2GB",
+        "temp_directory": str(tmp_path / "spill"),
+    })) as con:
+        statements = con.extract_statements(examples.read_text(encoding="utf-8"))
+        assert len(statements) == 4
+        eligible, all_currency, eligibility, daily = (
+            con.execute(statement).fetchall() for statement in statements
+        )
+        daily_types = [str(column[1]) for column in con.description]
+
+    assert [row[1] for row in eligible] == [1, 2, 3, 4, 5, 10, 11, 12, 13]
+    assert len({row[0] for row in eligible}) == 1
+    assert all_currency == [
+        ("EUR", 4, 4, D("80"), D("83")),
+        ("USD", 8, 7, D("215"), D("238.5")),
+        (None, 2, 1, D("0"), D("0")),
+    ]
+    assert sum(row[2] for row in eligibility) == 14
+    assert [row[2] for row in eligibility if row[0] == "ready"] == [9]
+    assert daily == [
+        (date(2026, 12, 1), "Example Cloud EU", "demo-eu", "Object Storage", "EUR", 2, D("35"), D("37")),
+        (date(2026, 12, 1), "Example Cloud US", "demo-us", "Compute", "USD", 3, D("80"), D("90")),
+        (date(2026, 12, 2), "Example Cloud EU", "demo-eu", "Object Storage", "EUR", 2, D("45"), D("46")),
+        (date(2026, 12, 2), "Example Cloud US", "demo-us", "Compute", "USD", 2, D("130"), D("135")),
+    ]
+    assert daily_types[-2:] == ["DECIMAL(38,13)", "DECIMAL(38,13)"]
+    assert sha256(snapshot.read_bytes()).digest() == before
+    assert not snapshot.with_suffix(".duckdb.wal").exists()
 
 
 def test_policy_attribution_and_multiple_issues(snapshot):
