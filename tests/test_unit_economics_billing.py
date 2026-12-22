@@ -223,6 +223,62 @@ def test_policy_invalid_and_default(snapshot, tmp_path):
                            "AND eligibility_status = 'date_unresolved'").fetchone() == (14,)
 
 
+def test_billing_lineage_is_scoped_to_source_when_ordinals_repeat(snapshot, tmp_path):
+    copied = shutil.copyfile(snapshot, tmp_path / "two_sources.duckdb")
+    second_source, second_run = uuid4(), uuid4()
+    second_date = date(2026, 12, 3)
+    credit = D("-0.0000000000001")
+    config = {
+        "threads": 1,
+        "memory_limit": "256MB",
+        "max_temp_directory_size": "2GB",
+        "temp_directory": str(tmp_path / "spill"),
+    }
+
+    with closing(duckdb.connect(str(copied), config=config)) as con:
+        first_source, first_run = con.execute(f"""
+            SELECT source_file_id, run_id FROM {VIEW} WHERE logical_record_ordinal = 1
+        """).fetchone()
+        policy = con.execute('SELECT * FROM "int".ue_fixture_date_policy').fetchall()
+        con.execute("""
+            INSERT INTO meta.source_files
+                (source_file_id, source_namespace, original_file_sha256, source_locator, source_schema_version)
+            VALUES (?, 'second-synthetic-source', ?, 'second.parquet', '1')
+        """, [second_source, sha256(b"second synthetic source").hexdigest()])
+        con.execute("""
+            INSERT INTO meta.ingestion_runs (run_id, source_file_id, finished_at, status)
+            VALUES (?, ?, current_timestamp, 'succeeded')
+        """, [second_run, second_source])
+        con.execute("""
+            INSERT INTO stg.billing_charges
+            SELECT * REPLACE (?::UUID AS source_file_id, ?::UUID AS run_id,
+                              ?::DECIMAL(24,13) AS effective_cost, 'Credit' AS charge_category)
+            FROM stg.billing_charges
+            WHERE source_file_id = ? AND logical_record_ordinal = 1
+        """, [second_source, second_run, credit, first_source])
+
+        policy.append((second_source, 1, second_date, False))
+        install_billing_input_view(con, fixture_policy=policy)
+
+    assert _rows(copied, f"""
+        SELECT source_file_id, logical_record_ordinal, run_id, usage_date, billing_currency, effective_cost
+        FROM {VIEW}
+        WHERE logical_record_ordinal = 1 AND eligibility_status = 'ready'
+        ORDER BY usage_date
+    """) == [
+        (first_source, 1, first_run, date(2026, 12, 1), "USD", D("100")),
+        (second_source, 1, second_run, second_date, "USD", credit),
+    ]
+
+    with closing(duckdb.connect(str(copied), config=config)) as con:
+        con.execute("""
+            UPDATE stg.billing_charges SET run_id = ?
+            WHERE source_file_id = ? AND logical_record_ordinal = 1
+        """, [first_run, second_source])
+        with pytest.raises(ValueError, match="invalid succeeded-run lineage"):
+            install_billing_input_view(con, fixture_policy=policy)
+
+
 @pytest.mark.parametrize("defect", ["orphan_source", "orphan_run", "non_succeeded_run"])
 def test_install_rejects_defective_lineage(snapshot, tmp_path, defect):
     copied = shutil.copyfile(snapshot, tmp_path / "lineage.duckdb")
