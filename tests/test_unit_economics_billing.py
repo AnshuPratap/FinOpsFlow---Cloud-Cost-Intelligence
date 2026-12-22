@@ -18,6 +18,8 @@ from finopsflow_analytics.unit_economics_billing import install_billing_input_vi
 
 
 VIEW = "mart.unit_economics_billing_input"
+SQL_EXAMPLES = (Path(__file__).resolve().parents[1] / "documentation" / "integration"
+                / "unit_economics_preview" / "query_examples.sql")
 D = Decimal
 EXPECTED_SCHEMA = """
 source_file_id UUID
@@ -100,8 +102,6 @@ def test_independent_exact_financial_totals(snapshot):
 
 
 def test_published_sql_examples_reconcile_the_synthetic_snapshot(snapshot, tmp_path):
-    examples = (Path(__file__).resolve().parents[1] / "documentation" / "integration"
-                / "unit_economics_preview" / "query_examples.sql")
     before = sha256(snapshot.read_bytes()).digest()
     with closing(duckdb.connect(str(snapshot), read_only=True, config={
         "threads": 1,
@@ -109,7 +109,7 @@ def test_published_sql_examples_reconcile_the_synthetic_snapshot(snapshot, tmp_p
         "max_temp_directory_size": "2GB",
         "temp_directory": str(tmp_path / "spill"),
     })) as con:
-        statements = con.extract_statements(examples.read_text(encoding="utf-8"))
+        statements = con.extract_statements(SQL_EXAMPLES.read_text(encoding="utf-8"))
         assert len(statements) == 4
         eligible, all_currency, eligibility, daily = (
             con.execute(statement).fetchall() for statement in statements
@@ -134,6 +134,33 @@ def test_published_sql_examples_reconcile_the_synthetic_snapshot(snapshot, tmp_p
     assert daily_types[-2:] == ["DECIMAL(38,13)", "DECIMAL(38,13)"]
     assert sha256(snapshot.read_bytes()).digest() == before
     assert not snapshot.with_suffix(".duckdb.wal").exists()
+
+
+def test_published_daily_cost_preserves_missing_and_zero_billed_totals(snapshot, tmp_path):
+    copied = shutil.copyfile(snapshot, tmp_path / "billed_cost.duckdb")
+    config = {
+        "threads": 1,
+        "memory_limit": "256MB",
+        "max_temp_directory_size": "2GB",
+        "temp_directory": str(tmp_path / "spill"),
+    }
+    with closing(duckdb.connect(str(copied), config=config)) as con:
+        con.execute("""
+            UPDATE stg.billing_charges
+            SET billed_cost = CASE WHEN logical_record_ordinal IN (1, 2, 3) THEN NULL ELSE 0 END
+            WHERE logical_record_ordinal BETWEEN 1 AND 5
+        """)
+
+    with closing(duckdb.connect(str(copied), read_only=True, config=config)) as con:
+        *_, daily_cost = con.extract_statements(SQL_EXAMPLES.read_text(encoding="utf-8"))
+        daily = con.execute(daily_cost).fetchall()
+
+    assert [(row[0], row[4], *row[5:]) for row in daily] == [
+        (date(2026, 12, 1), "EUR", 2, D("35"), D("37")),
+        (date(2026, 12, 1), "USD", 3, D("80"), None),
+        (date(2026, 12, 2), "EUR", 2, D("45"), D("46")),
+        (date(2026, 12, 2), "USD", 2, D("130"), D("0")),
+    ]
 
 
 def test_policy_attribution_and_multiple_issues(snapshot):
