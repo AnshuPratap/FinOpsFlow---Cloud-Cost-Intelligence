@@ -4,7 +4,7 @@
 
 This document defines three proposed metrics to understand how cloud costs relate to application activity.
 
-The proposed cost measure for Unit Economics is `EffectiveCost`. `BilledCost` will be used for invoice reconciliation.
+The implementation uses `EffectiveCost` as the primary cost measure for Unit Economics and retains `BilledCost` for invoice reconciliation. These metrics have been implemented and tested using synthetic billing data. Production data integration and final reporting policies are still pending.
 
 ## 2. Proposed Metrics and Formulas
 
@@ -70,12 +70,15 @@ Cost per API call cannot be calculated in this example because no API-call count
 - If Daily Active Users or API Calls are zero, the corresponding cost-per metric is not calculable.
 - If previous-day cost is zero or missing, Daily Cloud Cost Change (%) is not calculable.
 - Flag missing billing or allocation data instead of silently treating it as zero.
+- Use exact `Decimal` arithmetic for monetary calculations; do not use floating-point values for costs.
+- Apply date-effective allocation rules using inclusive `effective_from` and `effective_to` dates. Costs without a valid allocation remain unallocated.
+- Calculate daily cost change using the immediately preceding calendar date. If the previous day's cost is missing or zero, return a non-calculable result with the appropriate status.
 
 ## 4. Required Inputs
 
 ### Billing Data
 
-The Data Engineering Parquet file uses the original source field names and stores the converted values as strings. Analytics Engineering defines the typed staging names below for `stg.billing_charges`; the Parquet-to-table load is still needed before Unit Economics can query these fields.
+The Data Engineering Parquet output retains the original source field names, while Analytics Engineering defines typed staging fields in `stg.billing_charges`. A billing adapter has been implemented to read the synthetic Analytics DuckDB interface `mart.unit_economics_billing_input` and convert eligible records into the format required by Unit Economics. Production Parquet loading and access through the shared Analytics database are still pending confirmation.
 
 | Source field | Analytics staging field | Purpose |
 |---|---|---|
@@ -101,3 +104,19 @@ The Data Engineering Parquet file uses the original source field names and store
 1. **Reporting timezone:** Which timezone and reporting calendar should billing and telemetry use?
 2. **Cost allocation:** How should direct and shared cloud costs be allocated to applications? Which costs should be included?
 3. **Telemetry:** Which sources will provide Daily Active Users and API-call counts, and how will they map to applications?
+4. **Billing interface:** Will Analytics Engineering provide the agreed `mart.unit_economics_billing_input` view for production data, or will another table/interface be used? Please confirm its final schema and availability.
+5. **Output contract and rounding:** What output format, decimal precision, and rounding policy should Unit Economics follow for dashboard integration?
+
+## 6. Implementation and Validation Status
+
+The Unit Economics calculation prototype implements all three defined metrics:
+
+- Cost per Active User
+- Cost per API Call
+- Daily Cloud Cost Change (%)
+
+The implementation uses `Decimal` arithmetic, handles missing telemetry and zero denominators, keeps billing currencies separate, and reports unallocated costs and unmatched telemetry.
+
+The synthetic billing integration has been validated with 14 billing records: 9 eligible and 5 rejected. The synthetic validation also checks the expected four metric rows, one unallocated cost, and one unmatched telemetry record.
+
+**Remaining work:** Production billing integration, approved allocation mappings, real telemetry integration, final reporting policies, and dashboard output integration.
