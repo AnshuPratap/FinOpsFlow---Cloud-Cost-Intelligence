@@ -131,10 +131,10 @@ USD was the sample's only populated currency. Use these sample-specific totals a
 |---|---|
 | Data Engineering | Preserve raw sources, provenance, replay identity, and validation evidence. Keep normalized output compatible with the 44-column source. |
 | Database & Analytics Engineering | Verify physical types and arithmetic, implement agreed validation, and publish reconciled analytical outputs. |
-| Unit Economics & Machine Learning | Consume currency-qualified costs and coordinate reporting grain, telemetry keys, allocation inputs, and zero-denominator handling. |
+| Unit Economics & Machine Learning | Calculation prototype, billing adapter, synthetic integration, and edge-case validation implemented. Production billing, approved allocation mappings, real telemetry, and final dashboard output integration remain pending. |
 | Dashboard Development | Use agreed calendar, currency filters, billed/effective definitions, data-quality indicators, and presentation rounding. |
 
-Pending team decisions include the reporting timezone and calendar; cost allocation and tag-to-application or business-unit mappings; telemetry sources, application mapping, and data availability; approval of EffectiveCost for Unit Economics and BilledCost for invoice reconciliation; currency conversion policy; decimal precision, rounding, and derived calculation rules; null handling and quarantine severity; category and provider aliases; cross-export identity and deduplication; and reconciliation acceptance criteria. Database runtime validation remains pending.
+Pending team decisions include the reporting timezone and calendar; cost allocation and tag-to-application or business-unit mappings; telemetry sources, application mapping, and data availability; approval of EffectiveCost for Unit Economics and BilledCost for invoice reconciliation; currency conversion policy; decimal precision, rounding, and derived calculation rules; null handling and quarantine severity; category and provider aliases; cross-export identity and deduplication; and reconciliation acceptance criteria. Database runtime validation remains pending.The synthetic DuckDB billing interface and adapter have been implemented and validated; production Parquet loading and access through the shared Analytics database still require confirmation. The final dashboard output schema, including metric grain, status fields, decimal precision, and rounding, must be agreed upon before production integration.
 
 ## Telemetry Schema
 
@@ -160,13 +160,13 @@ Pending team decisions include the reporting timezone and calendar; cost allocat
 | `AllocationMethod` | `VARCHAR` | Direct or shared; record the approved method. |
 | `AllocationWeight` | `DECIMAL` | Share assigned to this target; shared weights must sum to 1 per resource and effective period. |
 | `EffectiveFrom` | `DATE` | Inclusive start of mapping validity. |
-| `EffectiveTo` | `DATE` | Exclusive end of mapping validity; support open-ended current mappings. |
+| `EffectiveTo` | `DATE` | Inclusive end date of mapping validity; support open-ended current mappings. |
 
 When no valid mapping exists, retain the cost as unallocated and report it separately; do not assign it arbitrarily. Extract only allocation tags approved, after validating tag keys and values.
 
 ## Unit Economics Output Schema
 
-> **Proposal status:** This is a proposed interface from Unit Economics & ML to dashboard reporting.
+> **Proposal status:** This is the proposed dashboard-facing output interface from Unit Economics & ML. The calculation prototype currently produces its own metric output structure; conversion to this proposed schema requires further integration work.
 
 The output carries time, application, currency, cost definition, and denominator together so a unit-cost figure remains interpretable. Daily cost and telemetry joins use one team-approved reporting timezone; verify source timezone before UTC conversion. Define monthly denominators separately; monthly active users are not automatically the sum of daily active users.
 
