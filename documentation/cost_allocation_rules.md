@@ -14,6 +14,8 @@ When a resource clearly belongs to one application, assign its eligible cost dir
 
 When a resource supports more than one application, divide its cost using a rule the team has agreed on. Keep a record of the rule and supporting information so the allocation can be explained later.
 
+The current Unit Economics prototype accepts allocation weights as decimal values. Weights must be greater than zero, no greater than `1`, unique for each resource/application pair, and sum exactly to `1` for each resource. Invalid or incomplete allocation weights are rejected rather than silently adjusted.
+
 ### Example
 
 A shared resource costs ₹1,000 and supports two applications. For illustration, assume the agreed example split is 60% for App A and 40% for App B:
@@ -30,8 +32,10 @@ This example shows the arithmetic only. Do not use the 60/40 split for real bill
 
 If we cannot identify which application owns a cost, or there is no approved rule for splitting a shared cost, mark the cost as **unallocated**. Don’t guess an application or silently leave the cost out. Report unallocated costs separately until an approved mapping or rule is available.
 
+The prototype also supports date-effective allocation rules using `effective_from` and `effective_to`, with both boundary dates treated as inclusive. If no valid mapping exists for a resource on a reporting date, its cost remains unallocated. Overlapping allocation periods are rejected to prevent ambiguous assignments.
+
 ## Before using allocations in metrics
 
-Apply allocation before dividing by active users or API calls. Keep amounts in their billing currency; do not combine currencies unless the team approves a conversion method.
+Apply allocation before dividing by active users or API calls. Keep amounts in their billing currency; do not combine currencies unless the team approves a conversion method.The synthetic Unit Economics integration has been tested with allocation inputs, including unallocated costs and unmatched telemetry. However, approved production resource-to-application mappings, mapping ownership, and the final allocation policy are still pending team confirmation.
 
 The team still needs to agree which costs to include, how to identify direct ownership, which rule to use for each type of shared resource, and how to maintain allocation mappings when ownership changes.
