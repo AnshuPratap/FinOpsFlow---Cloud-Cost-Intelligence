@@ -2,7 +2,7 @@
 
 **FinOpsFlow is a planned cloud cost intelligence and unit economics project.** It aims to bring cloud billing data and application usage data together so teams can understand cloud spend, allocate costs, calculate usage-based metrics, and investigate unusual cost changes.
 
-> **Project status:** Data Engineering has developed a converter for the 44-column billing input, and Analytics Engineering has defined the DuckDB billing schema. The Unit Economics module, billing adapter, and synthetic billing integration tests have been developed. Synthetic billing validation and daily cost aggregation validation have also been completed successfully. Integration with the standardized FOCUS Parquet dataset is still pending because the Parquet output and its final manifest have not yet been handed off. No live billing or telemetry integration or completed dashboard is claimed.
+> **Project status:** Data Engineering has developed a converter for the 44-column billing input, and Analytics Engineering has defined the DuckDB billing schema and synthetic billing interface. The Unit Economics calculation module, billing adapter, and synthetic integration tests have been implemented. Synthetic billing validation and daily cost aggregation validation have also been completed successfully. The synthetic integration validates 14 billing records, with 9 eligible and 5 rejected. Production Parquet handoff, final manifest availability, shared production database access, approved allocation mappings, and real telemetry integration remain pending. The project does not yet claim completed production integration or a completed dashboard.
 
 ## Problem
 
@@ -58,7 +58,7 @@ This is the proposed workflow. Tool choices and integrations still need team con
 |---|---|
 | Data Engineering | Ingest AWS and Azure billing data, validate records, map supported fields to FOCUS 1.0, and prepare Parquet output |
 | Database & Analytics Engineering | Query or load standardized data and build reusable analytical models with dbt |
-| Unit Economics & ML | Define cost allocation and unit metric rules, use telemetry, and develop anomaly analysis |
+| Unit Economics & ML | Develop cost allocation logic, unit economics calculations, billing adapter, telemetry integration, and anomaly analysis | Calculation module, synthetic billing adapter, and synthetic validation implemented; production telemetry, allocation mappings, and anomaly analysis remain pending |
 | Dashboard Development | Present agreed cost, usage, unit metric, and anomaly information |
 
 Module ownership and detailed interfaces should be agreed by the team.
@@ -82,8 +82,8 @@ See [`documentation/unit_economics_metrics.md`](documentation/unit_economics_met
 | Billing inputs | AWS CUR and Azure billing data | Requirements identified; formats and access pending |
 | Normalization | FOCUS 1.0 | Target identified; supported fields to be agreed |
 | Data format | Parquet | Planned |
-| Analytical engine | DuckDB and/or ClickHouse | Selection pending |
-| Transformations | dbt | Planned; adapter and runtime pending |
+| Analytical engine | DuckDB; ClickHouse as a possible alternative | DuckDB used for the current synthetic integration; final production engine selection pending |
+| Transformations | dbt | Planned; production transformation models and runtime integration pending |
 | Dashboard | Superset and/or React | Selection and integration approach pending |
 
 ## Documentation
@@ -103,10 +103,16 @@ The project is planned over four weeks. The detailed outcomes below are a propos
 3. **Week 3 — Model and analyze:** Build analytical models, define allocation and unit metrics, and prototype anomaly analysis.
 4. **Week 4 — Integrate and present:** Connect the dashboard, review the end-to-end workflow, and finalize documentation.
 
+### Current Progress
+
+- **Week 1 – Define and inspect:** Billing requirements, source fields, telemetry schema, cost allocation rules, and Unit Economics metric definitions documented.
+- **Week 2 – Ingest and standardize:** Synthetic DuckDB billing interface and Unit Economics billing adapter implemented and validated. Production Parquet handoff remains pending.
+- **Week 3 – Model and analyze:** Unit Economics calculation module, allocation handling, edge-case handling, and synthetic integration validation completed. Production telemetry and anomaly analysis remain pending.
+- **Week 4 – Integrate and present:** Dashboard integration, production data validation, and final end-to-end testing remain pending.
+
 ## Data, testing, and limitations
 
 Availability of live AWS, Azure, and telemetry data has not been confirmed. Development may use approved representative or synthetic data, labeled accordingly. FOCUS 1.0 coverage, allocation rules, metric formulas, anomaly methods, and technology selections require team agreement.
 
-Validation completed so far includes synthetic billing adapter compatibility, eligibility checks, monetary precision and date-type checks, and daily cost aggregation reconciliation. The synthetic aggregation validation covered 9 eligible records across 4 groups, with EffectiveCost and BilledCost totals reconciled separately by currency. These results demonstrate compatibility with the available synthetic dataset only. Validation of the actual standardized Parquet output, production data mappings, and production-scale behaviour remains pending.
-
+Validation completed so far includes synthetic billing adapter compatibility, billing eligibility checks, monetary precision and date-type checks, Unit Economics calculation checks, allocation handling, and daily cost aggregation reconciliation. The synthetic billing validation covered 14 records: 9 eligible and 5 rejected. The Unit Economics integration produced 4 expected metric rows, 1 unallocated cost, and 1 unmatched telemetry record. Daily cost aggregation was also validated, with EffectiveCost and BilledCost totals reconciled separately by currency. These results demonstrate compatibility with the available synthetic dataset only. Validation of the actual standardized Parquet output, production data mappings, and production-scale behaviour remains pending.
 An anomaly result is an investigation signal; it does not by itself prove a billing error or identify its cause.
