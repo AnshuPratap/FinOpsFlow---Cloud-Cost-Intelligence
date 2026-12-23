@@ -145,3 +145,30 @@ within each currency against the eligible totals above. The all-record
 reconciliation example has a different scope because it also includes
 ineligible charges. The expected rows apply to the synthetic fixture.
 [Downstream daily aggregation evidence](https://github.com/AnshuPratap/FinOpsFlow---Cloud-Cost-Intelligence/commit/dcedf2003d4dfbc9678907e094d614132b53b912)
+
+## Five-minute synthetic Mid Review walkthrough
+
+Use the published evidence below for a screen-share rehearsal. For a
+live walkthrough, open only the disposable synthetic snapshot read-only
+and use the last statement in [query_examples.sql](query_examples.sql)
+to show the eligible daily groups.
+
+| Time | Show | Check |
+|---|---|---|
+| 0:00–1:00 | [Billing interface](billing_interface_schema.md) | The snapshot has 14 rows, with 9 eligible and 5 rejected. A charge is identified by source file ID and logical ordinal. |
+| 1:00–2:00 | [Daily eligible costs](#reproduce-daily-eligible-cost-by-currency) | Four groups account for all 9 eligible charges. USD EffectiveCost/BilledCost is 210/225. EUR is 80/83. |
+| 2:00–3:30 | [Unit Economics integration report](https://github.com/AnshuPratap/FinOpsFlow---Cloud-Cost-Intelligence/blob/e04075cfa968c12d1f530c2be6e4f2c55e0da01c/reports/shared_synthetic_unit_economics_validation.md) | Compare eligible EffectiveCost with allocated and unallocated cost in the same currency and date. The report also checks unit costs, daily change and unmatched telemetry. |
+| 3:30–5:00 | [Producer handoff requirements](../producer_handoff_acceptance.md) | Native acceptance needs the corrected Parquet, matching manifest, stable record ordinals and validation evidence. Production integration requires separate approval. |
+
+| Usage date | Currency | Eligible EffectiveCost | Allocated | Unallocated |
+|---|---|---:|---:|---:|
+| 2026-12-01 | EUR | 35 | 35 | 0 |
+| 2026-12-01 | USD | 80 | 80 | 0 |
+| 2026-12-02 | EUR | 45 | 45 | 0 |
+| 2026-12-02 | USD | 130 | 120 | 10 |
+
+The USD 10 is an eligible charge whose resource has no allocation mapping
+in the synthetic fixture. It remains in the unallocated output, so USD
+200 allocated plus USD 10 unallocated equals USD 210 in Analytics.
+All EUR 80 is allocated. BilledCost is a separate reconciliation measure.
+The Unit Economics allocation uses EffectiveCost.
