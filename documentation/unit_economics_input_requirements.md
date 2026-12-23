@@ -2,7 +2,9 @@
 
 ## 1. Overview
 
-The synthetic billing integration has now been completed and tested using the DuckDB interface provided by Analytics Engineering. However, integration with the actual production billing dataset and real telemetry sources remains pending.
+The Unit Economics calculation module and DuckDB billing adapter have been implemented and tested against the synthetic billing interface provided by Analytics Engineering. Synthetic integration validation has also been completed, covering eligible and rejected billing records, calculated metrics, unallocated costs, unmatched telemetry, and data-quality checks.
+
+Production billing integration remains pending because the actual FOCUS Parquet dataset and confirmed production billing interface are not yet available to the Unit Economics module. Real application telemetry and approved production cost-allocation mappings are also pending.
 
 ## 2. Current Data Pipeline Status
 
@@ -43,24 +45,29 @@ The Unit Economics module has been tested directly against this synthetic interf
 **Remaining limitations:**
 
 - The supplied billing records are synthetic, not production data.
-- Production Parquet-to-DuckDB ingestion has not been demonstrated.
+- Production Parquet-to-DuckDB ingestion has not been demonstrated by the Unit Economics module.
 - Actual production billing-data access has not been confirmed.
-- Production eligibility rules and billing-record uniqueness need confirmation.
-- The production database access and refresh methods remain pending.
+- Production billing eligibility rules and billing-record uniqueness need confirmation.
+- Production database access and refresh methods remain pending.
+- Real application telemetry and approved resource-to-application allocation mappings are not yet available.
 
-**Conclusion:** A working synthetic billing interface is available and tested. Production billing integration remains pending.
+**Conclusion:** The synthetic DuckDB billing interface is available and has been successfully integrated and validated with the Unit Economics module. Production billing integration and real-world data validation remain pending.
 
 ## 3. Questions for Data Engineering and Analytics Engineering
 
-The following details need confirmation before Unit Economics can connect to the shared dataset.
+## Questions for Data Engineering and Analytics Engineering
 
-1. **Parquet loading:** How will Data Engineering's Parquet output be loaded into the Analytics DuckDB database and made accessible through `stg.billing_charges`?
+The following details need confirmation to complete the production integration of Unit Economics with the shared billing dataset.
 
-2. **Field mapping:** Will Analytics preserve the source-to-staging field mappings and apply the defined data types when loading the Parquet file?
+1. **Production Parquet loading:** How will Data Engineering's final Parquet output be made available to Analytics Engineering, and how will it be loaded into the shared DuckDB database through `stg.billing_charges`?
 
-3. **Billing interface:** Will Analytics implement the proposed `mart.unit_economics_billing_input` view, or provide another agreed table or interface?
+2. **Field mapping and data types:** Will Analytics Engineering preserve the agreed source-to-staging field mappings and apply the required data types when loading the production Parquet file?
 
-4. **Allocation mappings:** Who will provide and maintain the application/resource cost allocation mappings required by Unit Economics?
+3. **Billing interface:** Will Analytics Engineering provide the agreed `mart.unit_economics_billing_input` view for Unit Economics, or will another table/interface be used? Please confirm its final schema and availability.
+
+4. **Allocation mappings:** Who will provide, approve, and maintain the application/resource cost allocation mappings required by Unit Economics?
+
+5. **Production data access:** When will the production billing dataset and the final shared DuckDB interface be available for integration testing?
 
 ## 4. Billing Fields Required by Unit Economics
 
@@ -139,7 +146,7 @@ The module will not:
 
 Data-quality problems in the supplied billing records must be reported to the team responsible for that data.
 
-Duplicate telemetry records are rejected by the current implementation. Duplicate billing records are not currently rejected or deduplicated. The billing interface's uniqueness guarantee or duplicate-handling policy needs confirmation from Analytics Engineering.
+The current implementation rejects duplicate telemetry records to prevent ambiguous usage calculations. Duplicate billing records are not currently rejected or deduplicated by the Unit Economics module. The billing interface's uniqueness guarantee and duplicate-handling policy must therefore be confirmed with Analytics Engineering before production integration.
 
 ## 8. Integration Architecture
 
@@ -148,23 +155,30 @@ The intended data flow is:
 ```text
 Data Engineering
       |
-      | 44-column FOCUS Parquet output
+      | 44-column FOCUS source dataset
+      | Production Parquet output (pending handoff)
       v
 Analytics Engineering
       |
       | Parquet validation
-      | Typed DuckDB staging table
+      | Typed DuckDB staging schema
       | stg.billing_charges
-      |
       | Agreed billing interface
       v
 Unit Economics & ML
       |
-      | Billing records
-      | Application allocation mappings
+      | Billing adapter
+      | Synthetic billing interface (validated)
+      | Production billing interface (pending)
+      | Allocation mappings
       | Usage telemetry
+      v
+Unit Economics Calculation Module
       |
-      | Unit Economics calculations
+      | Cost per Active User
+      | Cost per API Call
+      | Daily Cloud Cost Change
+      | Data-quality and allocation statuses
       v
 Structured Unit Economics Outputs
       |
@@ -172,7 +186,7 @@ Structured Unit Economics Outputs
 Dashboard Development
 ```
 
-The synthetic DuckDB billing interface and Unit Economics calculations have been tested together. Production billing access, real telemetry integration, and approved allocation mappings remain pending.
+The Unit Economics calculation module and billing adapter have been tested together using Analytics Engineering's synthetic DuckDB interface. Production billing integration, real telemetry integration, and approved allocation mappings remain pending.
 
 ## 9. Current Status and Next Actions
 
@@ -180,18 +194,20 @@ The synthetic DuckDB billing interface and Unit Economics calculations have been
 |---|---|
 | Data Engineering Parquet converter | Available |
 | FOCUS source schema (44 columns) | Documented |
-| Production Parquet file shared with Unit Economics | Not confirmed |
+| Production Parquet file shared with Unit Economics | Pending confirmation |
 | Analytics Engineering DuckDB connection | Implemented |
 | Typed billing schema | Defined |
-| Parquet validation | Implemented |
-| Small fixture ingestion | Implemented |
+| Parquet validation | Implemented by Analytics Engineering |
+| Small fixture ingestion | Available |
 | Synthetic DuckDB billing database | Provided and verified |
 | Synthetic billing interface (`mart.unit_economics_billing_input`) | Available (25 columns) |
-| Synthetic billing records | 14 records (9 eligible) |
-| Production Parquet-to-DuckDB ingestion | Not demonstrated |
-| Production billing integration | Pending |
-| Unit Economics calculation module | Implemented and pushed to GitHub |
-| Synthetic integration testing | Completed |
+| Synthetic billing records | 14 records (9 eligible, 5 rejected) |
+| DuckDB billing adapter | Implemented and tested |
+| Production Parquet-to-DuckDB integration | Pending |
+| Unit Economics calculation module | Implemented and pushed |
+| Unit Economics automated tests | 20 previously passed |
+| Synthetic integration validation | Completed |
+| Effective-date allocation logic | Implemented and tested synthetically |
 | Real telemetry source (DAU and API calls) | Pending |
 | Production application IDs and business-unit mappings | Pending |
 | Approved resource-to-application allocation mappings | Pending |
@@ -199,55 +215,75 @@ The synthetic DuckDB billing interface and Unit Economics calculations have been
 
 ### Testing and Validation Results
 
-The Unit Economics module and DuckDB billing adapter have passed the following automated tests.
+### Testing and Validation Results
+
+The Unit Economics calculation module and DuckDB billing adapter have previously passed 20 automated unit tests.
 
 | Test Category | Tests Passed | Coverage |
 |---|---:|---|
 | Unit Economics calculations | 14 | Cost metrics, allocation, telemetry, currencies, and effective-date allocation |
-| DuckDB billing adapter | 6 | Billing record loading, eligibility, lineage, data types, and end-to-end integration |
+| DuckDB billing adapter | 6 | Billing record loading, eligibility, lineage, data types, and integration |
 | **Total** | **20** | **All tests passed** |
 
-**Additional validation:**
-- Effective-date allocation boundaries are inclusive.
+**Additional synthetic validation:**
+
+- 9 eligible and 5 rejected billing records verified.
+- 4 Unit Economics metric outputs verified.
+- 1 unallocated cost case verified.
+- 1 unmatched telemetry case verified.
+- Effective-date allocation boundaries tested as inclusive.
 - Allocation date gaps correctly produce unallocated costs.
 - Overlapping allocation periods are rejected.
 - Duplicate telemetry records are rejected.
 - Decimal precision and native date values are preserved.
-- Synthetic billing interface compatibility was accepted by Analytics Engineering.
 
-**Test execution:**
-`py -3.13 -m unittest discover -s tests -v`
+**Automated test execution:**
 
-**Result:** 20 tests passed successfully. No test failures.
+```bash
+py -3.13 -m unittest discover -s tests -v
+```
 
-**Current Position:** The Unit Economics calculation module has been implemented, pushed to GitHub, and tested successfully against Analytics Engineering's synthetic DuckDB billing interface. Production integration is still pending because access to actual billing data, real telemetry, and approved allocation mappings has not yet been confirmed.
+**Additional integration validation:**
+
+```bash
+py -3.13 scripts/validate_shared_synthetic_unit_economics.py
+```
+
+**Current Position:** The Unit Economics module, DuckDB billing adapter, and synthetic integration validation have been implemented and tested. Previously recorded unit-test results show 20 passing tests. Production billing integration, real telemetry, and approved production allocation mappings remain pending.
 
 ### Immediate Next Actions
 
+**Data Engineering:**
+
+1. Confirm the location and availability of the generated production FOCUS Parquet file.
+2. Share the Parquet dataset with Analytics Engineering through the agreed location.
+3. Provide the corresponding manifest and file-validation evidence, including row count, file size, and checksums.
+
 **Analytics Engineering:**
+
 1. Provide access to the actual production billing dataset.
 2. Confirm the production billing interface and whether it follows the synthetic 25-column schema.
 3. Confirm production billing eligibility rules and record uniqueness.
 4. Confirm database access and refresh methods.
 
-**Data Engineering:**
-1. Confirm the location of the generated production Parquet file.
-2. Confirm how the file will be shared with Analytics Engineering.
-
 **Unit Economics & ML — Telemetry and Allocation:**
+
 1. Identify the source of real application and usage telemetry.
-2. Confirm App IDs and business-unit mappings.
+2. Confirm application IDs and business-unit mappings.
 3. Obtain real DAU and API-call data.
 4. Obtain approved resource-to-application allocation mappings.
 
 **Unit Economics & ML — Implementation:**
-1. Develop the production Analytics connector after the actual access method and schema are confirmed.
-2. Test against actual billing records and approved telemetry/allocation inputs.
-3. Prepare standardized outputs for Dashboard Development.
 
-**Immediate Blocker:** Waiting for Analytics Engineering to provide access to the actual billing dataset and confirm the final production billing interface.
-3. Convert the retrieved billing records into the input format expected by the existing calculation function.
-4. Test the integration using actual billing records and telemetry.
-5. Provide structured outputs for Dashboard Development.
+1. Integrate the production billing interface after the actual dataset and access method are confirmed.
+2. Validate production billing records against the existing adapter and calculation requirements.
+3. Test calculations using actual billing records and approved telemetry/allocation inputs.
+4. Prepare and validate standardized outputs for Dashboard Development.
 
+**Immediate Blockers:**
+
+- Production Parquet file handoff and production billing access are pending.
+- Real telemetry and approved production allocation mappings are pending.
+- Production billing interface and duplicate-record policy require confirmation.
+- 
 **Final integration condition:** Unit Economics can connect to Analytics only after the actual billing records are accessible through an agreed interface. A schema definition or validation script alone is not sufficient.
