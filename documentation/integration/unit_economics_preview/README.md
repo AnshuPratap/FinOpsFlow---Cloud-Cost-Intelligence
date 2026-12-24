@@ -172,3 +172,15 @@ in the synthetic fixture. It remains in the unallocated output, so USD
 200 allocated plus USD 10 unallocated equals USD 210 in Analytics.
 All EUR 80 is allocated. BilledCost is a separate reconciliation measure.
 The Unit Economics allocation uses EffectiveCost.
+
+## Check the allocation end-date boundary
+
+The [shared schema at f901cac](https://github.com/AnshuPratap/FinOpsFlow---Cloud-Cost-Intelligence/blob/f901cac50a3f03b9e480fd0fb71f4c38c4131790/documentation/data_schema.md) describes an exclusive `EffectiveTo`. The [Unit Economics calculator at f076b02](https://github.com/AnshuPratap/FinOpsFlow---Cloud-Cost-Intelligence/blob/f076b02836e56e80aff043c9535d15156e6d51ec/src/unit_economics.py) interprets `effective_to` inclusively. With two mappings for the same resource, an exclusive end and next start on 2 December form adjacent ranges, but the calculator rejects the unchanged input as overlapping.
+
+Run the [synthetic check](verify_allocation_boundary.py) with the exact reviewed calculator bytes from the linked revision. Run from the repository root and pass its path explicitly. The tool uses fabricated rows and no database.
+
+```powershell
+python -I -B documentation/integration/unit_economics_preview/verify_allocation_boundary.py path/to/unit_economics.py
+```
+
+The check first reproduces the overlap error. It then subtracts one calendar day from the finite end of the old mapping in this fixture and keeps the new mapping open-ended. It verifies that the first and second days each allocate once and retain their exact USD amounts. The team still needs to choose the shared boundary rule and validate how empty ranges, open ends and reporting dates are handled before approving a production conversion.
