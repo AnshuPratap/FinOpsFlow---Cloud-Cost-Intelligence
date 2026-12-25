@@ -184,3 +184,32 @@ python -I -B documentation/integration/unit_economics_preview/verify_allocation_
 ```
 
 The check first reproduces the overlap error. It then subtracts one calendar day from the finite end of the old mapping in this fixture and keeps the new mapping open-ended. It verifies that the first and second days each allocate once and retain their exact USD amounts. The team still needs to choose the shared boundary rule and validate how empty ranges, open ends and reporting dates are handled before approving a production conversion.
+
+## Reproduce monthly eligible cost trends
+
+Run [monthly_cost_trends.sql](monthly_cost_trends.sql) against the disposable
+synthetic snapshot in a read-only connection. Bind `date_start` and
+`date_end_exclusive` as dates, with the start earlier than the end.
+
+```python
+from datetime import date
+from pathlib import Path
+
+query = Path("monthly_cost_trends.sql").read_text(encoding="utf-8")
+rows = connection.execute(query, {
+    "date_start": date(2026, 12, 1),
+    "date_end_exclusive": date(2027, 1, 1),
+}).fetchall()
+```
+
+Run from this directory with `connection` already open on the synthetic
+snapshot. The December USD group covers five charges and totals 210
+EffectiveCost and 225 BilledCost. The EUR group covers four charges and
+totals 80 and 83. Each provider/currency group remains separate. An empty
+window result has no rows, and an all-missing billed total stays NULL.
+
+Months use the fixture's resolved reporting dates. The returned period
+bounds describe the entire calendar month. `is_partial_period` indicates
+whether the query window clips either boundary. It makes no claim about
+source completeness. This example defines neither a production reporting
+calendar nor invoice-period aggregation.

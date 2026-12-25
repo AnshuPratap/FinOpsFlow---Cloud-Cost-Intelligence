@@ -163,6 +163,52 @@ def test_published_daily_cost_preserves_missing_and_zero_billed_totals(snapshot,
     ]
 
 
+def test_monthly_cost_trends_respect_billing_scope_and_calendar_boundaries(snapshot, tmp_path):
+    copied = shutil.copyfile(snapshot, tmp_path / "monthly.duckdb")
+    config = {
+        "threads": 1,
+        "memory_limit": "256MB",
+        "max_temp_directory_size": "2GB",
+        "temp_directory": str(tmp_path / "spill"),
+    }
+    with closing(duckdb.connect(str(copied), config=config)) as con:
+        con.execute("""
+            UPDATE "int".ue_fixture_date_policy
+            SET usage_date = CASE WHEN logical_record_ordinal <= 3
+                                  THEN DATE '2026-12-31' ELSE DATE '2027-01-01' END
+            WHERE logical_record_ordinal BETWEEN 1 AND 5
+        """)
+        con.execute("""
+            UPDATE stg.billing_charges SET billed_cost = NULL
+            WHERE logical_record_ordinal IN (4, 5)
+        """)
+
+    query = SQL_EXAMPLES.with_name("monthly_cost_trends.sql").read_text(encoding="utf-8")
+    dec, jan, feb = date(2026, 12, 1), date(2027, 1, 1), date(2027, 2, 1)
+    december = [
+        (dec, jan, "Example Cloud EU", "EUR", 4, D("80"), D("83"), False),
+        (dec, jan, "Example Cloud US", "USD", 3, D("80"), D("90"), False),
+    ]
+    original = sha256(copied.read_bytes()).digest()
+    with closing(duckdb.connect(str(copied), read_only=True, config=config)) as con:
+        window = {"date_start": dec, "date_end_exclusive": jan}
+        assert con.execute(query, window).fetchall() == december
+        assert [str(column[1]) for column in con.description] == [
+            "DATE", "DATE", "VARCHAR", "VARCHAR", "BIGINT",
+            "DECIMAL(38,13)", "DECIMAL(38,13)", "BOOLEAN",
+        ]
+        assert con.execute(query, dict(window, date_end_exclusive=date(2027, 1, 2))).fetchall() == [
+            *december,
+            (jan, feb, "Example Cloud US", "USD", 2, D("130"), None, True),
+        ]
+        assert con.execute(query, {
+            "date_start": date(2027, 1, 2), "date_end_exclusive": feb,
+        }).fetchall() == []
+
+    assert sha256(copied.read_bytes()).digest() == original
+    assert not copied.with_suffix(".duckdb.wal").exists()
+
+
 def test_policy_attribution_and_multiple_issues(snapshot):
     assert _rows(snapshot, f"""
         SELECT eligibility_status, list(logical_record_ordinal ORDER BY logical_record_ordinal)
