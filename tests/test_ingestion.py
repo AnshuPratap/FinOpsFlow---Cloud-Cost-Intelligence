@@ -11,6 +11,7 @@ from uuid import uuid4
 import duckdb
 import pytest
 
+from finopsflow_analytics import fixture_preflight
 from finopsflow_analytics import ingestion as ingest
 from finopsflow_analytics.billing_schema import BILLING_FIELDS, migrate_database
 from finopsflow_analytics.database import connect_database, initialize_database, load_config
@@ -34,7 +35,7 @@ class FixtureWorld:
         initialize_database(self.config)
         assert migrate_database(self.config)
 
-    def artifact(self, name, *, currency="USD", omit_id=False, overrides=None):
+    def artifact(self, name, *, currency="USD", omit_id=False, overrides=None, omit=(), count=2):
         fields = {source: f"'{source} fixture'" for source, _, _ in BILLING_FIELDS}
         cost = "CASE WHEN i=0 THEN '-2.00' ELSE '+0009.00000000000000' END" if currency == "EUR" else (
             "CASE WHEN i=0 THEN '-1.25' ELSE '+00010.00000000000000' END"
@@ -60,10 +61,10 @@ class FixtureWorld:
         })
         if omit_id:
             fields.pop("Id")
-        projection = ", ".join(f'{expression} AS "{source}"' for source, expression in fields.items())
+        projection = ", ".join(f'{expression} AS "{source}"' for source, expression in fields.items() if source not in omit)
         path = self.landing / name
         with closing(duckdb.connect(config={"threads": 1, "memory_limit": "256MB"})) as writer:
-            writer.execute(f"COPY (SELECT {projection} FROM range(2) r(i)) TO ? (FORMAT PARQUET)", [path.as_posix()])
+            writer.execute(f"COPY (SELECT {projection} FROM range(?) r(i)) TO ? (FORMAT PARQUET)", [count, path.as_posix()])
         return self.entry(name)
 
     def entry(self, name, *, namespace="fixture", original=None):
@@ -422,4 +423,70 @@ def test_recovery_reports_uncertain_commit_without_blind_retry(world, monkeypatc
     assert world.totals() == [("USD", Decimal("8.75"), "DECIMAL(38,13)")]
     with pytest.raises(ingest.ReplayRefused):
         world.ingest(entry)
+    world.assert_clean()
+
+
+def test_fixture_preflight_reports_exact_totals_without_database_writes(world, capsys):
+    entry = world.artifact("sample.parquet", count=3, overrides={
+        "BillingCurrency": "CASE WHEN i<2 THEN 'USD' ELSE 'EUR' END",
+        "logical_csv_record_ordinal": "(30 - 10*i)::BIGINT",
+        "BilledCost": "CASE i WHEN 0 THEN '-1.2500000000000' WHEN 1 THEN '1.0000000000001' ELSE NULL END",
+        "EffectiveCost": "CASE WHEN i=0 THEN '-0.0000000000001' ELSE '0.0000000000000' END",
+    })
+    manifest = world.landing / "manifest.json"
+    manifest.write_text(json.dumps({"version": 1, "entries": [asdict(entry)]}), encoding="utf-8")
+    artifact = world.landing / entry.path
+    original = artifact.read_bytes()
+    database = world.config.path.read_bytes()
+    assert fixture_preflight.main([
+        "--manifest", str(manifest), "--landing", str(world.landing),
+        "--scratch", str(world.scratch), "--expected-rows", "3",
+    ]) == 0
+
+    report = json.loads(capsys.readouterr().out)
+    assert report == {
+        "status": "fixture_preflight_passed", "artifact": entry.path, "row_count": 3,
+        "totals_by_currency": [
+            {"billing_currency": "EUR", "row_count": 1, "billed_cost": None,
+             "effective_cost": "0.0000000000000"},
+            {"billing_currency": "USD", "row_count": 2, "billed_cost": "-0.2499999999999",
+             "effective_cost": "-0.0000000000001"},
+        ],
+    }
+    assert artifact.read_bytes() == original
+    assert world.config.path.read_bytes() == database
+    world.assert_clean()
+
+
+@pytest.mark.parametrize(("defect", "message"), [
+    ("count", "row count mismatch"),
+    ("hash", "SHA-256"),
+    ("size", "size"),
+    ("type", "incompatible Parquet type for BilledCost"),
+    ("missing", "missing required column BilledCost"),
+    ("ordinal", "duplicate logical record ordinal"),
+    ("amount", "BilledCost:"),
+])
+def test_fixture_preflight_rejects_invalid_handoff(world, capsys, defect, message):
+    overrides = {
+        "ordinal": {"logical_csv_record_ordinal": "1::BIGINT"},
+        "amount": {"BilledCost": "'1.12345678901234'"},
+        "type": {"BilledCost": "NULL::DOUBLE"},
+    }.get(defect)
+    entry = world.artifact("sample.parquet", overrides=overrides, omit=("BilledCost",) if defect == "missing" else ())
+    if defect == "hash":
+        entry = replace(entry, artifact_sha256="f" * 64)
+    if defect == "size":
+        entry = replace(entry, size_bytes=entry.size_bytes + 1)
+    manifest = world.landing / "manifest.json"
+    manifest.write_text(json.dumps({"version": 1, "entries": [asdict(entry)]}), encoding="utf-8")
+    with pytest.raises(SystemExit) as error:
+        fixture_preflight.main([
+            "--manifest", str(manifest), "--landing", str(world.landing),
+            "--scratch", str(world.scratch), "--expected-rows", "3" if defect == "count" else "2",
+        ])
+    assert error.value.code == 1
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert message.lower() in output.err.lower()
     world.assert_clean()

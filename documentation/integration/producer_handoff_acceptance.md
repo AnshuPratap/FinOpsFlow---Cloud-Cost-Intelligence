@@ -108,6 +108,30 @@ zero approved vectors.
 The current synthetic fixture writer is not evidence of
 native producer compatibility.
 
+### Run the bounded Analytics preflight
+
+Use a manifest containing one approved non-sensitive fixture and an
+independently established logical row count. From a repository checkout
+with the existing Python environment and `src` on `PYTHONPATH`, run:
+
+```powershell
+python -m finopsflow_analytics.fixture_preflight --manifest landing/manifest.json --landing landing --scratch scratch --expected-rows 14
+```
+
+Use separate existing landing and scratch directories. The command reuses
+the fixture ingestion reader and its limits (8 MiB artifact and decoded
+budgets, up to 256 rows). It checks the artifact against the manifest,
+validates schema, ordinals and exact financial values, and compares the
+reported row count. The JSON summary gives exact costs by the original
+currency values, with missing currency kept separate. Totals cover all
+fixture rows and retain NULL when a measure has no observed values.
+Compare them against independent producer reconciliation evidence.
+
+The preflight does not open a project database or write to the landing
+directory. It does not independently establish the original-source hash,
+converter safety, stable ordinal derivation across exports, or runtime
+trust. A pass supports handoff review. It does not authorize ingestion.
+
 ## 7. Acceptance outcomes
 
 | Outcome | Meaning |
