@@ -306,17 +306,15 @@ def calculate_unit_economics(
                 "effective_cost": cost,
                 "reason": key_issue or "missing_allocation",
             }
-            source_file_id = _field(row, "source_file_id", "SourceFileId")
             ordinal = _field(
                 row,
-                "logical_record_ordinal",
                 "logical_csv_record_ordinal",
+                "logical_record_ordinal",
                 "LogicalRecordOrdinal",
             )
-            if source_file_id is not None:
-                unallocated_row["source_file_id"] = source_file_id
+
             if ordinal is not None:
-                unallocated_row["logical_record_ordinal"] = ordinal
+                unallocated_row["logical_csv_record_ordinal"] = ordinal
             unallocated.append(unallocated_row)
             continue
 
