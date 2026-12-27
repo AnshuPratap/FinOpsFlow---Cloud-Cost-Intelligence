@@ -118,9 +118,8 @@ def _build_allocations(
 ) -> dict[ResourceKey, list[dict[str, Any]]]:
     """Build date-effective allocation versions.
 
-    effective_from/effective_to are inclusive. Both may be omitted for a
-    static mapping. Rows belonging to one version must share the same date
-    range and their weights must total exactly 1.
+    effective_from/effective_to use half-open ranges:
+    start is inclusive and end is exclusive.
     """
     grouped: dict[tuple[ResourceKey, date | None, date | None], list[tuple[str, Decimal]]] = {}
     seen: set[tuple[ResourceKey, date | None, date | None, str]] = set()
@@ -155,9 +154,13 @@ def _build_allocations(
             "effective_to",
             allow_none=True,
         )
-        if effective_from is not None and effective_to is not None and effective_to < effective_from:
+        if (
+            effective_from is not None
+            and effective_to is not None
+            and effective_to <= effective_from
+        ):
             raise UnitEconomicsInputError(
-                "effective_to cannot be earlier than effective_from"
+                "effective_to must be later than effective_from"
             )
 
         version_key = (key, effective_from, effective_to)
@@ -192,7 +195,7 @@ def _build_allocations(
                 current_end = current["effective_to"] or date.max
                 other_start = other["effective_from"] or date.min
                 other_end = other["effective_to"] or date.max
-                if max(current_start, other_start) <= min(current_end, other_end):
+                if max(current_start, other_start) < min(current_end, other_end):
                     raise UnitEconomicsInputError(
                         f"Overlapping allocation effective dates for resource {key[2]!r}"
                     )
@@ -208,7 +211,7 @@ def _allocations_for_day(
     for version in versions:
         start = version["effective_from"]
         end = version["effective_to"]
-        if (start is None or day >= start) and (end is None or day <= end):
+        if (start is None or day >= start) and (end is None or day < end):
             matches.append(version["entries"])
     if len(matches) > 1:
         raise UnitEconomicsInputError(
@@ -242,9 +245,9 @@ def calculate_unit_economics(
     provider_name, billing_account_id, and resource_id (the last three may be
     absent, in which case the cost is reported as unallocated).
 
-        Allocation rows require provider_name, billing_account_id, resource_id,
+    Allocation rows require provider_name, billing_account_id, resource_id,
     application_id, and allocation_weight. Optional effective_from and
-    effective_to dates make mappings date-effective; dates are inclusive.
+    effective_to dates make mappings date-effective; end dates are exclusive.
 
     Telemetry rows require usage_date and application_id. active_users and
     api_calls may be missing, but when supplied must be non-negative integers.

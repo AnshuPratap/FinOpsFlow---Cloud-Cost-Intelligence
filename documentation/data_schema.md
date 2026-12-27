@@ -160,7 +160,7 @@ Pending team decisions include the reporting timezone and calendar; cost allocat
 | `AllocationMethod` | `VARCHAR` | Direct or shared; record the approved method. |
 | `AllocationWeight` | `DECIMAL` | Share assigned to this target; shared weights must sum to 1 per resource and effective period. |
 | `EffectiveFrom` | `DATE` | Inclusive start of mapping validity. |
-| `EffectiveTo` | `DATE` | Inclusive end date of mapping validity; support open-ended current mappings. |
+| `EffectiveTo` | `DATE` | Exclusive end date of mapping validity; null supports an open-ended current mapping. |
 
 When no valid mapping exists, retain the cost as unallocated and report it separately; do not assign it arbitrarily. Extract only allocation tags approved, after validating tag keys and values.
 

@@ -32,7 +32,7 @@ This example shows the arithmetic only. Do not use the 60/40 split for real bill
 
 If we cannot identify which application owns a cost, or there is no approved rule for splitting a shared cost, mark the cost as **unallocated**. Don’t guess an application or silently leave the cost out. Report unallocated costs separately until an approved mapping or rule is available.
 
-The prototype also supports date-effective allocation rules using `effective_from` and `effective_to`, with both boundary dates treated as inclusive. If no valid mapping exists for a resource on a reporting date, its cost remains unallocated. Overlapping allocation periods are rejected to prevent ambiguous assignments.
+The prototype also supports date-effective allocation rules using `effective_from` and `effective_to`, with the start date inclusive and the end date exclusive. If no valid mapping exists for a resource on a reporting date, its cost remains unallocated. Overlapping allocation periods are rejected to prevent ambiguous assignments.
 
 ## Before using allocations in metrics
 

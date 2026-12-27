@@ -203,7 +203,7 @@ class UnitEconomicsTests(unittest.TestCase):
                 "resource_id": "R1", "application_id": "APP_A",
                 "allocation_weight": "1",
                 "effective_from": "2026-12-01",
-                "effective_to": "2026-12-05",
+                "effective_to": "2026-12-06",
             },
             {
                 "provider_name": "AWS", "billing_account_id": "A1",
@@ -229,7 +229,7 @@ class UnitEconomicsTests(unittest.TestCase):
                 [("APP_A", Decimal("100")), ("APP_B", Decimal("200"))],
         )
 
-    def test_effective_date_boundaries_are_inclusive(self):
+    def test_effective_date_end_is_exclusive(self):
         rows = [{
             "provider_name": "AWS", "billing_account_id": "A1",
             "resource_id": "R1", "application_id": "APP_A",
@@ -248,8 +248,20 @@ class UnitEconomicsTests(unittest.TestCase):
                 telemetry("2026-12-06", "APP_A"),
             ],
         )
-        self.assertEqual(len(result["metrics"]), 2)
-        self.assertEqual(result["unallocated_costs"], [])
+        self.assertEqual(len(result["metrics"]), 1)
+
+        self.assertEqual(
+            result["metrics"][0]["usage_date"],
+            "2026-12-05",
+        )
+
+        self.assertEqual(len(result["unallocated_costs"]),
+            1,
+        )
+
+        self.assertEqual(result["unallocated_costs"][0]["effective_cost"],
+            Decimal("200"),
+        )
 
     def test_date_gap_keeps_cost_unallocated(self):
         rows = [
@@ -287,7 +299,7 @@ class UnitEconomicsTests(unittest.TestCase):
                 "resource_id": "R1", "application_id": "APP_A",
                 "allocation_weight": "1",
                 "effective_from": "2026-12-01",
-                "effective_to": "2026-12-06",
+                "effective_to": "2026-12-07",
             },
             {
                 "provider_name": "AWS", "billing_account_id": "A1",
