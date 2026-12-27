@@ -1,0 +1,13 @@
+column,type,valid_values,missing,invalid,max_integer_digits,max_fractional_digits,max_precision,offset_bearing,offset_free,min_timestamp,max_timestamp
+BilledCost,decimal,1000,0,0,1,11,12,,,,
+ConsumedQuantity,decimal,999,1,0,4,15,19,,,,
+ContractedCost,decimal,993,7,0,1,11,12,,,,
+ContractedUnitPrice,decimal,993,7,0,2,11,13,,,,
+EffectiveCost,decimal,1000,0,0,1,11,12,,,,
+ListCost,decimal,1000,0,0,1,11,12,,,,
+ListUnitPrice,decimal,999,1,0,2,12,12,,,,
+PricingQuantity,decimal,1000,0,0,4,11,15,,,,
+BillingPeriodStart,timestamp,1000,0,0,,,,0,1000,2024-09-01T00:00:00,2024-10-01T00:00:00
+BillingPeriodEnd,timestamp,1000,0,0,,,,0,1000,2024-10-01T00:00:00,2024-11-01T00:00:00
+ChargePeriodStart,timestamp,1000,0,0,,,,0,1000,2024-09-01T00:00:00,2024-09-30T23:00:00
+ChargePeriodEnd,timestamp,1000,0,0,,,,0,1000,2024-09-01T01:00:00,2024-10-01T00:00:00

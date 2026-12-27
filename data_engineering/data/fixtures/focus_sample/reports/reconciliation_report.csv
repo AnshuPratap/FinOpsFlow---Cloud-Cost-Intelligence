@@ -1,0 +1,2 @@
+currency,raw_rows,curated_rows,quarantined_rows,row_difference,raw_billed_cost,curated_billed_cost,quarantined_billed_cost,billed_cost_difference,raw_effective_cost,curated_effective_cost,quarantined_effective_cost,effective_cost_difference,reconciled
+USD,1000,995,5,0,20.52022672899,20.25515280426,0.26507392473,0E-11,14.97651418586,14.97651418586,0E-11,0E-11,True

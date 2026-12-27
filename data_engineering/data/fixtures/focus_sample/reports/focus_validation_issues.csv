@@ -1,0 +1,6 @@
+_record_ordinal,Id,ProviderName,source_file,reasons,details
+926,5136076,Oracle,focus_sample.csv,PRICING_CATEGORY_REQUIRED,PricingCategory is required for Usage charges
+927,5136223,Oracle,focus_sample.csv,PRICING_CATEGORY_REQUIRED,PricingCategory is required for Usage charges
+942,5176144,Oracle,focus_sample.csv,PRICING_CATEGORY_REQUIRED,PricingCategory is required for Usage charges
+945,5193877,Oracle,focus_sample.csv,PRICING_CATEGORY_REQUIRED,PricingCategory is required for Usage charges
+951,5227696,Oracle,focus_sample.csv,PRICING_CATEGORY_REQUIRED,PricingCategory is required for Usage charges

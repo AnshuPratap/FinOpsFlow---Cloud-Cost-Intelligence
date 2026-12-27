@@ -13,6 +13,7 @@ data/sample/
 data/processed/
 *.csv.gz
 *.parquet
+!/data_engineering/data/fixtures/**/*.parquet
 
 # Local environment files
 .env

@@ -1,0 +1,554 @@
+{
+    "generated_at_utc": "2026-12-26T05:32:34.878117+00:00",
+    "input_source": "data_engineering\\data\\fixtures\\focus_sample\\processed\\focus_raw_ingested.parquet",
+    "curated_parquet": "data_engineering\\data\\fixtures\\focus_sample\\processed\\focus_curated.parquet",
+    "quarantine_parquet": "data_engineering\\data\\fixtures\\focus_sample\\quarantine\\focus_quarantine.parquet",
+    "rounding_policy": "EXACT_NO_ROUNDING",
+    "normalize_exceptional_tags": true,
+    "summary": {
+        "expected_logical_rows": 1000,
+        "total_raw_rows": 1000,
+        "total_curated_rows": 995,
+        "total_quarantined_rows": 5,
+        "batches_processed": 2,
+        "exceptional_tags_converted": 0,
+        "normalized_value_counts": {
+            "ChargeFrequency": 7
+        },
+        "ordinal_range": {
+            "min": 1,
+            "max": 1000
+        }
+    },
+    "validation_rule_counts": {
+        "PRICING_CATEGORY_REQUIRED": 5
+    },
+    "curated_schema_check": {
+        "parquet_file": "data_engineering\\data\\fixtures\\focus_sample\\processed\\focus_curated.parquet",
+        "num_rows": 995,
+        "expected_column_count": 47,
+        "actual_column_count": 47,
+        "missing_columns": [],
+        "extra_columns": [],
+        "type_errors": [],
+        "curated_id_column": "x_Id",
+        "passed": true
+    },
+    "artifacts": {
+        "curated_parquet": {
+            "path": "data_engineering/data/fixtures/focus_sample/processed/focus_curated.parquet",
+            "file_size_bytes": 151972,
+            "sha256": "bd5583f600e8942b66a320d2d892607b55b873a6b77de2ea5be2b97c2bbee8ff",
+            "record_count": 995,
+            "column_count": 47,
+            "schema": [
+                {
+                    "name": "AvailabilityZone",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "BilledCost",
+                    "arrow_type": "decimal128(38, 11)",
+                    "nullable": true
+                },
+                {
+                    "name": "BillingAccountId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "BillingAccountName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "BillingCurrency",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "BillingPeriodEnd",
+                    "arrow_type": "timestamp[us]",
+                    "nullable": true
+                },
+                {
+                    "name": "BillingPeriodStart",
+                    "arrow_type": "timestamp[us]",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargeCategory",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargeClass",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargeDescription",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargeFrequency",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargePeriodEnd",
+                    "arrow_type": "timestamp[us]",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargePeriodStart",
+                    "arrow_type": "timestamp[us]",
+                    "nullable": true
+                },
+                {
+                    "name": "CommitmentDiscountCategory",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "CommitmentDiscountId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "CommitmentDiscountName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "CommitmentDiscountStatus",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "CommitmentDiscountType",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ConsumedQuantity",
+                    "arrow_type": "decimal128(38, 15)",
+                    "nullable": true
+                },
+                {
+                    "name": "ConsumedUnit",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ContractedCost",
+                    "arrow_type": "decimal128(38, 11)",
+                    "nullable": true
+                },
+                {
+                    "name": "ContractedUnitPrice",
+                    "arrow_type": "decimal128(38, 11)",
+                    "nullable": true
+                },
+                {
+                    "name": "EffectiveCost",
+                    "arrow_type": "decimal128(38, 11)",
+                    "nullable": true
+                },
+                {
+                    "name": "InvoiceIssuerName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ListCost",
+                    "arrow_type": "decimal128(38, 11)",
+                    "nullable": true
+                },
+                {
+                    "name": "ListUnitPrice",
+                    "arrow_type": "decimal128(38, 17)",
+                    "nullable": true
+                },
+                {
+                    "name": "PricingCategory",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "PricingQuantity",
+                    "arrow_type": "decimal128(38, 11)",
+                    "nullable": true
+                },
+                {
+                    "name": "PricingUnit",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ProviderName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "PublisherName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "RegionId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "RegionName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ResourceId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ResourceName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ResourceType",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ServiceCategory",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ServiceName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "SkuId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "SkuPriceId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "SubAccountId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "SubAccountName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "Tags",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "x_Id",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "_source_provider",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "_source_file",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "_record_ordinal",
+                    "arrow_type": "int64",
+                    "nullable": true
+                }
+            ]
+        },
+        "quarantine_parquet": {
+            "path": "data_engineering/data/fixtures/focus_sample/quarantine/focus_quarantine.parquet",
+            "file_size_bytes": 17022,
+            "sha256": "663edd7d251f3155cf1aac7c695cad4c8db562c86035c83af153ff844706531d",
+            "record_count": 5,
+            "column_count": 50,
+            "schema": [
+                {
+                    "name": "AvailabilityZone",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "BilledCost",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "BillingAccountId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "BillingAccountName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "BillingCurrency",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "BillingPeriodEnd",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "BillingPeriodStart",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargeCategory",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargeClass",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargeDescription",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargeFrequency",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargePeriodEnd",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ChargePeriodStart",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "CommitmentDiscountCategory",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "CommitmentDiscountId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "CommitmentDiscountName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "CommitmentDiscountStatus",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "CommitmentDiscountType",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ConsumedQuantity",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ConsumedUnit",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ContractedCost",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ContractedUnitPrice",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "EffectiveCost",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "InvoiceIssuerName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ListCost",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ListUnitPrice",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "PricingCategory",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "PricingQuantity",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "PricingUnit",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ProviderName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "PublisherName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "RegionId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "RegionName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ResourceId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ResourceName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ResourceType",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ServiceCategory",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "Id",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "ServiceName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "SkuId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "SkuPriceId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "SubAccountId",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "SubAccountName",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "Tags",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "_source_provider",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "_source_file",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "_record_ordinal",
+                    "arrow_type": "int64",
+                    "nullable": true
+                },
+                {
+                    "name": "_quarantine_reasons",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "_quarantine_details",
+                    "arrow_type": "string",
+                    "nullable": true
+                },
+                {
+                    "name": "_quarantined_at_utc",
+                    "arrow_type": "string",
+                    "nullable": true
+                }
+            ]
+        }
+    },
+    "quarantine_manifest": "data_engineering\\data\\fixtures\\focus_sample\\quarantine\\quarantine_manifest.json",
+    "unresolved_decisions": {
+        "decimal_precision_and_rounding": "Using lossless Decimal128(38, 11/15/17) with EXACT_NO_ROUNDING by default; team approval required if narrower scale or rounding is desired.",
+        "timestamp_timezone": "Source timestamps are timezone-naive (YYYY-MM-DD HH:MM:SS). Stored as timezone-naive timestamp[us] without assuming UTC pending confirmation.",
+        "service_category_mappings": "Observed non-standard/missing ServiceCategory values ('Others': 333, 'GCP': 115, '': 1,545). Preserved without inventing mappings.",
+        "oracle_missing_pricing_category": "23,676 Oracle Usage rows have empty PricingCategory; quarantined as PRICING_CATEGORY_REQUIRED pending team disposition.",
+        "oracle_missing_billing_currency": "227 Oracle rows have empty BillingCurrency (0.00 cost); quarantined as MISSING_BILLING_CURRENCY pending team disposition.",
+        "aws_tax_with_pricing_category": "515 AWS Tax rows have PricingCategory populated; quarantined as PRICING_CATEGORY_TAX per FOCUS 1.0 rules.",
+        "google_cloud_null_charge_frequency": "115 Google Cloud rows have literal 'NULL' in ChargeFrequency; quarantined as MISSING_CHARGE_FREQUENCY pending upstream fix.",
+        "exceptional_tags_policy": "Record Id='3' uses a double-encoded Python tuple list; safely converted to JSON object when normalize_exceptional_tags=True.",
+        "native_aws_azure_schemas": "No raw native AWS CUR or Azure export files exist in the repo yet; provider-to-FOCUS mapping tables are required once raw exports arrive."
+    }
+}

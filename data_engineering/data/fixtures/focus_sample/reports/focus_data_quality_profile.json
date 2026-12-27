@@ -1,0 +1,198 @@
+{
+    "generated_at_utc": "2026-12-26T05:32:34.777041+00:00",
+    "input_file": "data_engineering\\data\\fixtures\\focus_sample\\processed\\focus_raw_ingested.parquet",
+    "total_rows": 1000,
+    "total_columns": 47,
+    "columns": [
+        "AvailabilityZone",
+        "BilledCost",
+        "BillingAccountId",
+        "BillingAccountName",
+        "BillingCurrency",
+        "BillingPeriodEnd",
+        "BillingPeriodStart",
+        "ChargeCategory",
+        "ChargeClass",
+        "ChargeDescription",
+        "ChargeFrequency",
+        "ChargePeriodEnd",
+        "ChargePeriodStart",
+        "CommitmentDiscountCategory",
+        "CommitmentDiscountId",
+        "CommitmentDiscountName",
+        "CommitmentDiscountStatus",
+        "CommitmentDiscountType",
+        "ConsumedQuantity",
+        "ConsumedUnit",
+        "ContractedCost",
+        "ContractedUnitPrice",
+        "EffectiveCost",
+        "InvoiceIssuerName",
+        "ListCost",
+        "ListUnitPrice",
+        "PricingCategory",
+        "PricingQuantity",
+        "PricingUnit",
+        "ProviderName",
+        "PublisherName",
+        "RegionId",
+        "RegionName",
+        "ResourceId",
+        "ResourceName",
+        "ResourceType",
+        "ServiceCategory",
+        "Id",
+        "ServiceName",
+        "SkuId",
+        "SkuPriceId",
+        "SubAccountId",
+        "SubAccountName",
+        "Tags",
+        "_source_provider",
+        "_source_file",
+        "_record_ordinal"
+    ],
+    "duplicate_id_analysis": {
+        "id_column": "Id",
+        "id_column_present": true,
+        "total_rows": 1000,
+        "non_missing_ids": 1000,
+        "distinct_ids": 1000,
+        "duplicate_row_count": 0,
+        "duplicate_id_values": 0
+    },
+    "numeric_and_timestamps": {
+        "BilledCost": {
+            "type": "decimal",
+            "values": 1000,
+            "missing": 0,
+            "invalid": 0,
+            "max_integer_digits": 1,
+            "max_fractional_digits": 11,
+            "max_precision": 12
+        },
+        "ConsumedQuantity": {
+            "type": "decimal",
+            "values": 999,
+            "missing": 1,
+            "invalid": 0,
+            "max_integer_digits": 4,
+            "max_fractional_digits": 15,
+            "max_precision": 19
+        },
+        "ContractedCost": {
+            "type": "decimal",
+            "values": 993,
+            "missing": 7,
+            "invalid": 0,
+            "max_integer_digits": 1,
+            "max_fractional_digits": 11,
+            "max_precision": 12
+        },
+        "ContractedUnitPrice": {
+            "type": "decimal",
+            "values": 993,
+            "missing": 7,
+            "invalid": 0,
+            "max_integer_digits": 2,
+            "max_fractional_digits": 11,
+            "max_precision": 13
+        },
+        "EffectiveCost": {
+            "type": "decimal",
+            "values": 1000,
+            "missing": 0,
+            "invalid": 0,
+            "max_integer_digits": 1,
+            "max_fractional_digits": 11,
+            "max_precision": 12
+        },
+        "ListCost": {
+            "type": "decimal",
+            "values": 1000,
+            "missing": 0,
+            "invalid": 0,
+            "max_integer_digits": 1,
+            "max_fractional_digits": 11,
+            "max_precision": 12
+        },
+        "ListUnitPrice": {
+            "type": "decimal",
+            "values": 999,
+            "missing": 1,
+            "invalid": 0,
+            "max_integer_digits": 2,
+            "max_fractional_digits": 12,
+            "max_precision": 12
+        },
+        "PricingQuantity": {
+            "type": "decimal",
+            "values": 1000,
+            "missing": 0,
+            "invalid": 0,
+            "max_integer_digits": 4,
+            "max_fractional_digits": 11,
+            "max_precision": 15
+        },
+        "BillingPeriodStart": {
+            "type": "timestamp",
+            "values": 1000,
+            "missing": 0,
+            "invalid": 0,
+            "offset_bearing": 0,
+            "offset_free": 1000,
+            "min_timestamp": "2024-09-01T00:00:00",
+            "max_timestamp": "2024-10-01T00:00:00"
+        },
+        "BillingPeriodEnd": {
+            "type": "timestamp",
+            "values": 1000,
+            "missing": 0,
+            "invalid": 0,
+            "offset_bearing": 0,
+            "offset_free": 1000,
+            "min_timestamp": "2024-10-01T00:00:00",
+            "max_timestamp": "2024-11-01T00:00:00"
+        },
+        "ChargePeriodStart": {
+            "type": "timestamp",
+            "values": 1000,
+            "missing": 0,
+            "invalid": 0,
+            "offset_bearing": 0,
+            "offset_free": 1000,
+            "min_timestamp": "2024-09-01T00:00:00",
+            "max_timestamp": "2024-09-30T23:00:00"
+        },
+        "ChargePeriodEnd": {
+            "type": "timestamp",
+            "values": 1000,
+            "missing": 0,
+            "invalid": 0,
+            "offset_bearing": 0,
+            "offset_free": 1000,
+            "min_timestamp": "2024-09-01T01:00:00",
+            "max_timestamp": "2024-10-01T00:00:00"
+        }
+    },
+    "tags_summary": {
+        "missing": 289,
+        "valid_object": 711
+    },
+    "category_distinct_counts": {
+        "ChargeCategory": 3,
+        "ChargeClass": 1,
+        "ChargeFrequency": 3,
+        "PricingCategory": 4,
+        "ServiceCategory": 10,
+        "BillingCurrency": 1,
+        "ProviderName": 3
+    },
+    "reports": {
+        "missing_value_profile": "data_engineering\\data\\fixtures\\focus_sample\\reports\\focus_missing_value_profile.csv",
+        "numeric_timestamp_profile": "data_engineering\\data\\fixtures\\focus_sample\\reports\\focus_numeric_timestamp_profile.csv",
+        "category_profile": "data_engineering\\data\\fixtures\\focus_sample\\reports\\focus_category_profile.csv",
+        "tags_profile": "data_engineering\\data\\fixtures\\focus_sample\\reports\\focus_tags_profile.csv",
+        "tags_issues": "data_engineering\\data\\fixtures\\focus_sample\\reports\\focus_tags_issues.csv"
+    }
+}

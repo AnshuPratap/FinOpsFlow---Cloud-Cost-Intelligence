@@ -1,0 +1,73 @@
+{
+    "generated_at_utc": "2026-12-26T05:32:35.025961+00:00",
+    "input_source": "data_engineering\\data\\fixtures\\focus_sample\\processed\\focus_raw_ingested.parquet",
+    "quarantine_parquet": "data_engineering\\data\\fixtures\\focus_sample\\quarantine\\focus_quarantine.parquet",
+    "quarantine_parquet_sha256": "663edd7d251f3155cf1aac7c695cad4c8db562c86035c83af153ff844706531d",
+    "quarantine_parquet_size_bytes": 17022,
+    "summary": {
+        "total_raw_rows": 1000,
+        "quarantined_rows": 5,
+        "quarantine_rate_percent": 0.5
+    },
+    "reason_counts": {
+        "PRICING_CATEGORY_REQUIRED": 5
+    },
+    "provider_counts": {
+        "Oracle": 5
+    },
+    "source_file_counts": {
+        "focus_sample.csv": 5
+    },
+    "schema_columns": [
+        "AvailabilityZone",
+        "BilledCost",
+        "BillingAccountId",
+        "BillingAccountName",
+        "BillingCurrency",
+        "BillingPeriodEnd",
+        "BillingPeriodStart",
+        "ChargeCategory",
+        "ChargeClass",
+        "ChargeDescription",
+        "ChargeFrequency",
+        "ChargePeriodEnd",
+        "ChargePeriodStart",
+        "CommitmentDiscountCategory",
+        "CommitmentDiscountId",
+        "CommitmentDiscountName",
+        "CommitmentDiscountStatus",
+        "CommitmentDiscountType",
+        "ConsumedQuantity",
+        "ConsumedUnit",
+        "ContractedCost",
+        "ContractedUnitPrice",
+        "EffectiveCost",
+        "InvoiceIssuerName",
+        "ListCost",
+        "ListUnitPrice",
+        "PricingCategory",
+        "PricingQuantity",
+        "PricingUnit",
+        "ProviderName",
+        "PublisherName",
+        "RegionId",
+        "RegionName",
+        "ResourceId",
+        "ResourceName",
+        "ResourceType",
+        "ServiceCategory",
+        "Id",
+        "ServiceName",
+        "SkuId",
+        "SkuPriceId",
+        "SubAccountId",
+        "SubAccountName",
+        "Tags",
+        "_source_provider",
+        "_source_file",
+        "_record_ordinal",
+        "_quarantine_reasons",
+        "_quarantine_details",
+        "_quarantined_at_utc"
+    ]
+}

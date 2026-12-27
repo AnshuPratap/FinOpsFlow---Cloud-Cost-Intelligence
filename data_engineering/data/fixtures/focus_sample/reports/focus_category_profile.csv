@@ -1,0 +1,26 @@
+column,value,count
+ChargeCategory,Usage,997
+ChargeCategory,Adjustment,2
+ChargeCategory,Credit,1
+ChargeClass,NULL,1000
+ChargeFrequency,Usage-Based,992
+ChargeFrequency,Usage-based,7
+ChargeFrequency,One-Time,1
+PricingCategory,Standard,988
+PricingCategory,,7
+PricingCategory,Committed,4
+PricingCategory,Other,1
+ServiceCategory,Compute,443
+ServiceCategory,Storage,209
+ServiceCategory,Networking,168
+ServiceCategory,Management and Governance,79
+ServiceCategory,Other,47
+ServiceCategory,Databases,21
+ServiceCategory,Integration,18
+ServiceCategory,AI and Machine Learning,9
+ServiceCategory,Identity,4
+ServiceCategory,Security,2
+BillingCurrency,USD,1000
+ProviderName,AWS,942
+ProviderName,Microsoft,51
+ProviderName,Oracle,7

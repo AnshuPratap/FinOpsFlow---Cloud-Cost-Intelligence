@@ -1,0 +1,42 @@
+{
+    "generated_at_utc": "2026-12-26T05:32:35.071986+00:00",
+    "inputs": {
+        "raw_path": "data_engineering\\data\\fixtures\\focus_sample\\processed\\focus_raw_ingested.parquet",
+        "curated_path": "data_engineering\\data\\fixtures\\focus_sample\\processed\\focus_curated.parquet",
+        "quarantine_path": "data_engineering\\data\\fixtures\\focus_sample\\quarantine\\focus_quarantine.parquet"
+    },
+    "row_reconciliation": {
+        "raw_rows": 1000,
+        "curated_rows": 995,
+        "quarantined_rows": 5,
+        "curated_plus_quarantined": 1000,
+        "difference": 0,
+        "reconciled": true
+    },
+    "data_notes": {
+        "missing_currency_bucket": "<MISSING>",
+        "raw_invalid_billed_cost_rows": 0,
+        "raw_invalid_effective_cost_rows": 0,
+        "raw_missing_billed_cost_rows": 0,
+        "raw_missing_effective_cost_rows": 0
+    },
+    "currency_reconciliation": [
+        {
+            "currency": "USD",
+            "raw_rows": 1000,
+            "curated_rows": 995,
+            "quarantined_rows": 5,
+            "row_difference": 0,
+            "raw_billed_cost": "20.52022672899",
+            "curated_billed_cost": "20.25515280426",
+            "quarantined_billed_cost": "0.26507392473",
+            "billed_cost_difference": "0E-11",
+            "raw_effective_cost": "14.97651418586",
+            "curated_effective_cost": "14.97651418586",
+            "quarantined_effective_cost": "0E-11",
+            "effective_cost_difference": "0E-11",
+            "reconciled": true
+        }
+    ],
+    "reconciliation_passed": true
+}

@@ -1,0 +1,25 @@
+{
+    "generated_at_utc": "2026-12-14T10:55:18.440036+00:00",
+    "provider": "FOCUS",
+    "input_source": "FOCUS-Sample-Data-lfs\\FOCUS-1.0\\focus_data_table.csv.gz",
+    "chunksize": 100000,
+    "rounding_policy": "EXACT_NO_ROUNDING",
+    "outputs": {
+        "ingestion_manifest": "data_engineering\\data\\manifests\\focus_ingestion_manifest.json",
+        "raw_staged_parquet": "data\\processed\\focus_raw_ingested.parquet",
+        "curated_parquet": "data\\processed\\focus_curated.parquet",
+        "quarantine_parquet": "data\\quarantine\\focus_quarantine.parquet",
+        "quarantine_manifest": "data\\quarantine\\quarantine_manifest.json",
+        "validation_report": "data\\reports\\focus_validation_report.json",
+        "validation_issues_csv": "data\\reports\\focus_validation_issues.csv",
+        "reconciliation_json": "data\\reports\\reconciliation_report.json",
+        "reconciliation_csv": "data\\reports\\reconciliation_report.csv"
+    },
+    "row_counts": {
+        "raw_ingested": 5488359,
+        "curated": 5464053,
+        "quarantined": 24306
+    },
+    "reconciliation_passed": true,
+    "profiling_executed": true
+}
