@@ -9,7 +9,7 @@ examples and acceptance evidence for FinOpsFlow Analytics.
 | --- | --- |
 | Billing schema | [Data schema](../data_schema.md) |
 | Data Engineering handoff | [Producer-consumer contract](producer_consumer_contract.md) |
-| Native producer acceptance | [Producer handoff guide](producer_handoff_acceptance.md) |
+| Native producer acceptance | [Producer handoff guide](producer_handoff_acceptance.md) and [verified sample evidence](native_producer_acceptance.md) |
 | Artifact integrity and replay | [Artifact metadata v2](artifact_metadata_v2.md) |
 | Analytics API | [Analytics API v1](analytics_api_v1.md) |
 | Dashboard integration | [Dashboard outputs](dashboard_analytics_outputs.md) |
