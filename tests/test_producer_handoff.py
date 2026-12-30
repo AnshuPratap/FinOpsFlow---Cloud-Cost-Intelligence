@@ -18,7 +18,7 @@ def producer_bundle(tmp_path):
     landing.mkdir()
     scratch.mkdir()
 
-    def build(partition=((1, 2, 3), (1, 3), (2,))):
+    def build(partition=((1, 2, 3), (1, 3), (2,)), *, financials=None):
         roles = ("raw_staged_parquet", "curated_parquet", "quarantine_parquet")
         data = {
             "manifest_version": "1.0",
@@ -55,13 +55,18 @@ def producer_bundle(tmp_path):
         with closing(duckdb.connect(config={"threads": 1, "memory_limit": "256MB"})) as connection:
             for role, ordinals in zip(roles, partition, strict=True):
                 path = landing / f"{role}.parquet"
-                connection.execute("""
-                    COPY (SELECT unnest(?)::BIGINT AS _record_ordinal) TO ? (FORMAT PARQUET)
-                """, [list(ordinals), path.as_posix()])
+                projection = "unnest(?)::BIGINT AS _record_ordinal"
+                columns = [list(ordinals)]
+                if financials is not None:
+                    for index, name in enumerate(("BillingCurrency", "BilledCost", "EffectiveCost")):
+                        sql_type = "DECIMAL(38,13)" if role == "curated_parquet" and name != "BillingCurrency" else "VARCHAR"
+                        projection += f", unnest(?)::{sql_type} AS {name}"
+                        columns.append([row[index] for row in financials[role]])
+                connection.execute(f"COPY (SELECT {projection}) TO ? (FORMAT PARQUET)", [*columns, path.as_posix()])
                 payload = path.read_bytes()
                 data["artifacts"][role] = {
                     "path": path.name, "sha256": sha256(payload).hexdigest(),
-                    "file_size_bytes": len(payload), "record_count": len(ordinals), "column_count": 1,
+                    "file_size_bytes": len(payload), "record_count": len(ordinals), "column_count": len(columns),
                 }
         return data, landing, scratch
 
@@ -141,3 +146,65 @@ def test_rejects_invalid_currency_reconciliation(producer_bundle, billed):
     manifest["reconciliation"]["currency_reconciliation"][0]["raw_billed_cost"] = billed
     with pytest.raises(ManifestError, match="reported currency amount"):
         _parse(manifest)
+
+
+@pytest.fixture
+def costs():
+    raw = [("USD", "1", "0.1"), ("USD", "-0.25", "0"), ("USD", "0.25", "0")]
+    return {"raw_staged_parquet": raw, "curated_parquet": [raw[0], raw[2]], "quarantine_parquet": [raw[1]]}
+
+
+def test_exact_costs_separate_currencies_and_survive_typed_conversion(producer_bundle, costs):
+    costs["raw_staged_parquet"][1] = costs["quarantine_parquet"][0] = ("EUR", "-0.25", "0")
+    manifest, landing, scratch = producer_bundle(financials=costs)
+    usd, = manifest["reconciliation"]["currency_reconciliation"]
+    usd.update(raw_rows=2, quarantined_rows=0, raw_billed_cost="1.25", quarantined_billed_cost="0")
+    eur = dict(usd, currency="EUR", raw_rows=1, curated_rows=0, quarantined_rows=1,
+               raw_billed_cost="-0.25", curated_billed_cost="0", quarantined_billed_cost="-0.25",
+               raw_effective_cost="0", curated_effective_cost="0")
+    manifest["reconciliation"]["currency_reconciliation"].append(eur)
+    assert verify_producer_ordinals(_parse(manifest), landing, scratch, reconcile_costs=True)["raw_staged_parquet"] == 3
+    assert not list(scratch.iterdir())
+
+
+def test_self_consistent_but_false_manifest_totals(producer_bundle, costs):
+    manifest, landing, scratch = producer_bundle(financials=costs)
+    row, = manifest["reconciliation"]["currency_reconciliation"]
+    row.update(raw_effective_cost="1.1", curated_effective_cost="1.1")
+    with pytest.raises(ManifestError, match="observed currency totals"):
+        verify_producer_ordinals(_parse(manifest), landing, scratch, reconcile_costs=True)
+
+
+def test_swapped_costs_cannot_hide_in_equal_role_totals(producer_bundle, costs):
+    costs["curated_parquet"].reverse()
+    manifest, landing, scratch = producer_bundle(financials=costs)
+    with pytest.raises(ManifestError, match="differs from raw at ordinal"):
+        verify_producer_ordinals(_parse(manifest), landing, scratch, reconcile_costs=True)
+
+
+def test_fictitious_currency_without_rows(producer_bundle, costs):
+    manifest, landing, scratch = producer_bundle(financials=costs)
+    currencies = manifest["reconciliation"]["currency_reconciliation"]
+    empty = {key: "0" if isinstance(value, str) else 0 for key, value in currencies[0].items()}
+    currencies.append(dict(empty, currency="EUR", reconciled=True))
+    with pytest.raises(ManifestError, match="observed currency totals"):
+        verify_producer_ordinals(_parse(manifest), landing, scratch, reconcile_costs=True)
+
+
+@pytest.mark.parametrize(("row", "error"), [
+    ((None, "1", "0"), "billing currency"), (("USD", None, "0"), "sql_null"),
+    (("USD", "1", "0.00000000000001"), "excess_fractional_scale"),
+    (("USD", "100000000000", "0"), "overflow"),
+])
+def test_incomplete_or_inexact_cost_evidence(producer_bundle, costs, row, error):
+    costs["raw_staged_parquet"][0] = row
+    manifest, landing, scratch = producer_bundle(financials=costs)
+    with pytest.raises(ManifestError, match=error):
+        verify_producer_ordinals(_parse(manifest), landing, scratch, reconcile_costs=True)
+    assert not list(scratch.iterdir())
+
+
+def test_financial_columns_required_only_for_cost_check(producer_bundle):
+    manifest, landing, scratch = producer_bundle()
+    with pytest.raises(ManifestError, match="financial columns"):
+        verify_producer_ordinals(_parse(manifest), landing, scratch, reconcile_costs=True)

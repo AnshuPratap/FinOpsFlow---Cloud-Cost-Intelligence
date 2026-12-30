@@ -5,9 +5,11 @@ from decimal import Decimal
 from fractions import Fraction
 import json
 from pathlib import Path
+import re
 
 import duckdb
 
+from .decimal_validation import validate_decimal
 from .manifest_validation import (
     ManifestEntry, ManifestError, _HEX, _MAX_JSON, _objects, _parts,
     parse_manifest, verified_artifacts,
@@ -38,6 +40,16 @@ class ProducerHandoff:
     source_size: int
     source_count: int
     artifacts: tuple[ProducerArtifact, ...]
+    currency_totals: tuple["CurrencyTotal", ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class CurrencyTotal:
+    role: str
+    currency: str
+    rows: int
+    billed: Fraction
+    effective: Fraction
 
 
 def _bounded_count(value: object, minimum: int, maximum: int) -> int:
@@ -53,10 +65,11 @@ def _matching_counts(evidence: dict, expected: dict[str, int]) -> bool:
     )
 
 
-def _reported_currency_totals(evidence: list, expected_counts: tuple[int, int, int]) -> None:
+def _reported_currency_totals(evidence: list, expected_counts: tuple[int, int, int]) -> tuple[CurrencyTotal, ...]:
     """Check declared arithmetic independently of artifact verification."""
     seen = set()
     counts = [0, 0, 0]
+    totals = []
     for row in evidence:
         currency = row["currency"]
         if not isinstance(currency, str) or not currency or currency in seen:
@@ -72,6 +85,7 @@ def _reported_currency_totals(evidence: list, expected_counts: tuple[int, int, i
             raise ManifestError("reported currency row counts disagree")
         for index, count in enumerate((raw, curated, quarantine)):
             counts[index] += count
+        measures = []
         for cost in ("billed_cost", "effective_cost"):
             amounts = []
             for key in (f"raw_{cost}", f"curated_{cost}", f"quarantined_{cost}", f"{cost}_difference"):
@@ -85,8 +99,13 @@ def _reported_currency_totals(evidence: list, expected_counts: tuple[int, int, i
             original, accepted, rejected, difference = amounts
             if difference or original != accepted + rejected:
                 raise ManifestError("reported currency amounts disagree")
+            measures.append(amounts[:3])
+        for role, row_count, billed, effective in zip(_ROLES, (raw, curated, quarantine), *measures, strict=True):
+            if role == "raw_staged_parquet" or row_count or billed or effective:
+                totals.append(CurrencyTotal(role, currency, row_count, billed, effective))
     if tuple(counts) != expected_counts:
         raise ManifestError("reported currency counts do not cover the fixture")
+    return tuple(totals)
 
 
 def parse_producer_handoff(payload: bytes, *, source_namespace: str) -> ProducerHandoff:
@@ -165,18 +184,44 @@ def parse_producer_handoff(payload: bytes, *, source_namespace: str) -> Producer
             or not reconciliation["currency_reconciliation"]
         ):
             raise ManifestError("producer reconciliation evidence is incomplete or inconsistent")
-        _reported_currency_totals(reconciliation["currency_reconciliation"], (raw, curated, quarantine))
+        totals = _reported_currency_totals(reconciliation["currency_reconciliation"], (raw, curated, quarantine))
     except ManifestError:
         raise
     except (KeyError, TypeError, ValueError, ArithmeticError, AttributeError, RecursionError):
         raise ManifestError("invalid or incomplete producer manifest") from None
 
-    return ProducerHandoff(source_path, source_size, count, tuple(artifacts))
+    return ProducerHandoff(source_path, source_size, count, tuple(artifacts), totals)
 
 
-def verify_producer_ordinals(handoff: ProducerHandoff, landing: Path, scratch: Path) -> dict[str, int]:
-    """Verify the declared Parquet bytes, row counts and ordinal partition in scratch."""
+def _cost_evidence(role, values, raw_costs):
+    totals = {}
+    for ordinal, currency, billed, effective in values:
+        if not isinstance(currency, str) or not re.fullmatch("[A-Z]{3}", currency):
+            raise ManifestError(f"{role}: expected a three-letter billing currency")
+        amounts = []
+        for field, value in (("BilledCost", billed), ("EffectiveCost", effective)):
+            result = validate_decimal(field, value)
+            if result.value is None:
+                raise ManifestError(f"{role}: {field} failed exact validation ({result.classification})")
+            amounts.append(Fraction(result.value))
+        billed_amount, effective_amount = amounts
+        evidence = (currency, billed_amount, effective_amount)
+        if role == "raw_staged_parquet":
+            raw_costs[ordinal] = evidence
+        elif raw_costs.get(ordinal) != evidence:
+            raise ManifestError(f"{role}: currency or cost differs from raw at ordinal {ordinal}")
+        count, billed_sum, effective_sum = totals.get(currency, (0, 0, 0))
+        totals[currency] = (count + 1, billed_sum + billed_amount, effective_sum + effective_amount)
+    return [CurrencyTotal(role, currency, *amounts) for currency, amounts in totals.items()]
+
+
+def verify_producer_ordinals(
+    handoff: ProducerHandoff, landing: Path, scratch: Path, *, reconcile_costs: bool = False,
+) -> dict[str, int]:
+    """Verify the partition, optionally matching exact per-ordinal costs and declared currency totals."""
     ordinals = {}
+    raw_costs = {}
+    totals = []
     for item in handoff.artifacts:
         try:
             with verified_artifacts(
@@ -201,8 +246,16 @@ def verify_producer_ordinals(handoff: ProducerHandoff, landing: Path, scratch: P
                         raise ManifestError("producer Parquet width or ordinal type disagrees")
                     if _verify_groups(connection, path, size - footer - 8, len(schema), rows, groups) > _MAX_BYTES:
                         raise ManifestError("producer Parquet decoded byte budget exceeded")
-                    values = connection.execute("""
-                        SELECT _record_ordinal FROM read_parquet(?, hive_partitioning = false) LIMIT ?
+                    projection = "_record_ordinal"
+                    if reconcile_costs:
+                        cost_types = [fields.get(name, "") for name in ("BilledCost", "EffectiveCost")]
+                        if fields.get("BillingCurrency") != "VARCHAR" or not all(
+                            kind == "VARCHAR" or kind.startswith("DECIMAL(") for kind in cost_types
+                        ):
+                            raise ManifestError(f"{item.role}: required financial columns missing or incompatible")
+                        projection += ", BillingCurrency, BilledCost, EffectiveCost"
+                    values = connection.execute(f"""
+                        SELECT {projection} FROM read_parquet(?, hive_partitioning = false) LIMIT ?
                     """, [path, rows + 1]).fetchall()
         except (duckdb.Error, OSError, ParquetValidationError):
             raise ManifestError(f"{item.role}: unable to inspect verified Parquet") from None
@@ -213,8 +266,12 @@ def verify_producer_ordinals(handoff: ProducerHandoff, landing: Path, scratch: P
         ):
             raise ManifestError(f"{item.role}: invalid or duplicate record ordinal")
         ordinals[item.role] = unique
+        if reconcile_costs:
+            totals.extend(_cost_evidence(item.role, values, raw_costs))
 
     raw, curated, quarantine = (ordinals[role] for role in _ROLES)
     if len(raw) != handoff.source_count or curated & quarantine or curated | quarantine != raw:
         raise ManifestError("producer ordinals do not partition the original source")
+    if reconcile_costs and set(totals) != set(handoff.currency_totals):
+        raise ManifestError("observed currency totals disagree with manifest")
     return {role: len(values) for role, values in ordinals.items()}

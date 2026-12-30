@@ -102,14 +102,25 @@ with manifest.open("rb") as stream:
     handoff = parse_producer_handoff(
         stream.read((1 << 20) + 1), source_namespace="focus-sample-review"
     )
-print(verify_producer_ordinals(handoff, Path("landing"), Path("scratch")))
+print(verify_producer_ordinals(handoff, Path("landing"), Path("scratch"), reconcile_costs=True))
 ```
 
 The checker accepts one declared source, three artifact roles, up to
 4096 source rows and an 8 MiB combined compressed budget. It verifies
 artifact SHA-256 and size before inspecting the staged Parquet. The
 ordinal check compares decoded counts and distinct values with declared
-evidence. The parser checks the producer-declared reconciliation arithmetic. Independent financial and source CSV reconciliation are separate checks.
+evidence. With `reconcile_costs=True`, each curated and quarantined
+ordinal must retain its raw billing currency, BilledCost and EffectiveCost.
+The checker compares the observed row counts and exact sums for each role
+and currency to the manifest. This detects both internally consistent
+but incorrect reports and costs swapped between rows with unchanged totals.
+Raw text and typed decimals must fit the existing Analytics targets exactly.
+Missing amounts, inexact conversions and missing or malformed currency codes
+prevent financial verification. A rejected check leaves the source files
+intact. Three uppercase ASCII letters are a format check only.
+
+Omit the keyword to check the ordinal partition alone. Source CSV byte
+verification and upstream policy decisions remain separate requirements.
 The namespace is supplied by the caller and does not establish trust.
 Synthetic tests cover manifest and artifact rejection, overlap, missing
 or duplicate ordinals, and valid curated gaps.
