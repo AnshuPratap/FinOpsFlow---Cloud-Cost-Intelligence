@@ -68,6 +68,36 @@ check against the existing targets. NULL remained NULL. This result
 does not approve a general narrowing conversion, raw-text replacement,
 or a production schema change.
 
+## Source-to-staging mapping for team review
+
+The [lineage review](producer_examples/verify_native_lineage.py) compares the
+pinned CSV against the three pinned Parquet artifacts. It counts logical CSV
+records after the header, including quoted multiline records as one record.
+It binds the original CSV bytes to the manifest digest and verifies the
+artifact digests and partition before comparing values. The sample matched
+on ID and all four period boundaries for 1,000 raw, 995 curated and five
+quarantined records. Repeated IDs are valid for this comparison.
+
+| Evidence | Proposed Analytics mapping | What still requires approval |
+|---|---|---|
+| Pinned source CSV and producer manifest | Identify a source record by the agreed source namespace, original CSV SHA-256 and logical ordinal. Preserve artifact role and digest separately. | Who issues the namespace and attests the producer version and original bytes. |
+| Raw and quarantine `Id`, curated `x_Id` | Preserve the original string, including leading zeros, as `source_id`. Join using the original ordinal and source identity. | Approve the alias in the native reader contract. |
+| Producer `_record_ordinal` | Carry the same one-based value through the reader's `logical_csv_record_ordinal` into staging. Preserve gaps in the curated partition. | Approve the native alias and verify the regenerated full bundle. |
+| Four period boundaries | Preserve each original CSV token in the corresponding `*_raw` field. The curated local microsecond timestamp matches the source wall clock on this sample. | A reporting timezone and date policy are needed before deriving UTC instants or reporting dates. Offset-bearing or sub-microsecond tokens require a separate review. |
+
+To reproduce from the Analytics repository root in PowerShell, make
+the pinned producer commit available locally and use the existing environment:
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path src).Path
+& .\.venv\Scripts\python.exe -B documentation/integration/producer_examples/verify_native_lineage.py
+```
+
+The review uses disposable storage under the existing `.local` directory and
+prints aggregate match counts. It leaves the runtime trust catalog and
+ingestion paths unchanged. Retain the original source bytes for CSV quoting
+and encoding evidence.
+
 ## Full-dataset quarantine risk
 
 Producer documentation reports 24,306 of 5,488,359 records in quarantine,
