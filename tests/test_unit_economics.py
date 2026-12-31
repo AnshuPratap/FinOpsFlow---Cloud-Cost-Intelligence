@@ -187,6 +187,31 @@ class UnitEconomicsTests(unittest.TestCase):
         self.assertIsNone(row["daily_cloud_cost_change_pct"])
         self.assertEqual(row["daily_cloud_cost_change_status"], "previous_day_cost_zero")
 
+
+    def test_zero_effective_cost_is_not_replaced_by_positive_billed_cost(self):
+        direct = [{
+            "provider_name": "AWS",
+            "billing_account_id": "A1",
+            "resource_id": "R1",
+            "application_id": "APP_A",
+            "allocation_weight": "1",
+        }]
+
+        row = billing("2026-12-05", "0")
+        row["billed_cost"] = Decimal("25.00")
+
+        result = calculate_unit_economics(
+            [row],
+            direct,
+            [telemetry("2026-12-05", "APP_A", 10, 100)],
+        )
+
+        self.assertEqual(len(result["metrics"]), 1)
+        metric = result["metrics"][0]
+        self.assertEqual(metric["allocated_cost"], Decimal("0"))
+        self.assertEqual(metric["cost_per_active_user"], Decimal("0"))
+        self.assertEqual(metric["cost_per_api_call"], Decimal("0"))
+
     def test_floating_point_costs_are_rejected(self):
         with self.assertRaisesRegex(UnitEconomicsInputError, "float is not accepted"):
             calculate_unit_economics(
