@@ -163,6 +163,48 @@ def test_published_daily_cost_preserves_missing_and_zero_billed_totals(snapshot,
     ]
 
 
+def test_positive_bill_preserves_zero_effective_cost_and_excludes_missing_cost(snapshot, tmp_path):
+    copied = shutil.copyfile(snapshot, tmp_path / "zero_effective.duckdb")
+    config = {
+        "threads": 1,
+        "memory_limit": "256MB",
+        "max_temp_directory_size": "2GB",
+        "temp_directory": str(tmp_path / "spill"),
+    }
+    day = date(2026, 12, 3)
+    with closing(duckdb.connect(str(copied), config=config)) as con:
+        # Isolate the observed zero and the missing cost in the same reporting group.
+        con.execute("""
+            UPDATE "int".ue_fixture_date_policy SET usage_date = ?
+            WHERE logical_record_ordinal IN (3, 6)
+        """, [day])
+        con.execute("UPDATE stg.billing_charges SET billed_cost = 25 WHERE logical_record_ordinal = 3")
+        source_id = con.execute(
+            "SELECT source_file_id FROM stg.billing_charges WHERE logical_record_ordinal = 3"
+        ).fetchone()[0]
+
+    with closing(duckdb.connect(str(copied), read_only=True, config=config)) as con:
+        assert con.execute(f"""
+            SELECT logical_record_ordinal, effective_cost, billed_cost, eligibility_status
+            FROM {VIEW} WHERE usage_date = ? ORDER BY logical_record_ordinal
+        """, [day]).fetchall() == [
+            (3, D("0"), D("25"), "ready"),
+            (6, None, D("7"), "cost_unavailable"),
+        ]
+        eligible, _, _, daily = con.extract_statements(SQL_EXAMPLES.read_text(encoding="utf-8"))
+        assert [row for row in con.execute(eligible).fetchall() if row[2] == day] == [
+            (source_id, 3, day, "Example Cloud US", "demo-us", "cpu", "USD", D("0")),
+        ]
+        assert [row for row in con.execute(daily).fetchall() if row[0] == day] == [
+            (day, "Example Cloud US", "demo-us", "Compute", "USD", 1, D("0"), D("25")),
+        ]
+        monthly = SQL_EXAMPLES.with_name("monthly_cost_trends.sql").read_text(encoding="utf-8")
+        window = {"date_start": day, "date_end_exclusive": date(2026, 12, 4)}
+        assert con.execute(monthly, window).fetchall() == [
+            (date(2026, 12, 1), date(2027, 1, 1), "Example Cloud US", "USD", 1, D("0"), D("25"), True),
+        ]
+
+
 def test_monthly_cost_trends_respect_billing_scope_and_calendar_boundaries(snapshot, tmp_path):
     copied = shutil.copyfile(snapshot, tmp_path / "monthly.duckdb")
     config = {
